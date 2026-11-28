@@ -20,12 +20,34 @@ def get_future_slot(session: Session, slot_id: int) -> Slot:
     return slot
 
 
-def replace_slot_menu(session: Session, slot: Slot, text_menu: str) -> Menu:
+def replace_slot_menu(
+    session: Session,
+    slot: Slot,
+    source_menu_id: int | None,
+    text_menu: str | None,
+) -> Menu:
+    if source_menu_id is not None:
+        source_menu = session.get(Menu, source_menu_id)
+        if source_menu is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Menu not found")
+        if text_menu is None or text_menu == source_menu.text_menu:
+            if slot.menu_id != source_menu.id:
+                with transaction(session):
+                    slot.menu_id = source_menu.id
+                    session.add(slot)
+            return source_menu
+    elif text_menu is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "source_menu_id or text_menu is required",
+        )
+
+    desired_text = text_menu
     current_menu = session.get(Menu, slot.menu_id) if slot.menu_id is not None else None
-    if current_menu is not None and current_menu.text_menu == text_menu:
+    if current_menu is not None and current_menu.text_menu == desired_text:
         return current_menu
 
-    menu = Menu(text_menu=text_menu)
+    menu = Menu(text_menu=desired_text)
     with transaction(session):
         session.add(menu)
         session.flush()

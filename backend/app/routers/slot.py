@@ -200,7 +200,7 @@ def update_slot_menu(
     user: EmployeeOrWarden,
 ):
     slot = get_future_slot(session, id)
-    return replace_slot_menu(session, slot, data.text_menu)
+    return replace_slot_menu(session, slot, data.source_menu_id, data.text_menu)
 
 
 @management_router.delete("/{id}/menu", status_code=status.HTTP_204_NO_CONTENT)

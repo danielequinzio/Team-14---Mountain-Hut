@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from sqlmodel import Field, SQLModel
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 
 
 class Menu(SQLModel, table=True):
@@ -32,5 +32,22 @@ class MenuCreate(_MenuText):
     predefined: bool = False                  # checkbox "add to predefined menus"
 
 
-class MenuUpdate(_MenuText):
-    pass
+class MenuUpdate(SQLModel):
+    source_menu_id: int | None = Field(default=None, gt=0)
+    text_menu: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("text_menu")
+    @classmethod
+    def not_blank(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("text_menu must not be empty")
+        return value
+
+    @model_validator(mode="after")
+    def requires_source_or_text(self) -> "MenuUpdate":
+        if self.source_menu_id is None and self.text_menu is None:
+            raise ValueError("source_menu_id or text_menu is required")
+        return self

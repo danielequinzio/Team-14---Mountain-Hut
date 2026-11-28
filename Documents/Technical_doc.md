@@ -12,11 +12,11 @@
   - [Architecture](#architecture)
   - [Tech stack](#tech-stack)
   - [Backend structure](#backend-structure)
-  - [Database](#database): [`user`](#user), [`table`](#table), [`slot`](#slot), [`slot_table`](#slot_table), [`booking`](#booking), [`booking_table`](#booking_table), [`booking_requirement`](#booking_requirement), [`pwd_reset`](#pwd_reset)
+  - [Database](#database): [`user`](#user), [`table`](#table), [`menu`](#menu), [`slot`](#slot), [`slot_table`](#slot_table), [`booking`](#booking), [`booking_table`](#booking_table), [`booking_requirement`](#booking_requirement), [`pwd_reset`](#pwd_reset)
 - [Backend EndPoint](#backend-endpoint)
   - [Authentication](#authentication)
-  - [Routes](#routes): [`GET /slot`](#get-slot), [`GET /slot/{id}`](#get-slotid), [`GET /availability`](#get-availability), [`POST /booking`](#post-booking), [`GET /booking`](#get-booking), [`PATCH /booking/{booking_id}`](#patch-bookingbooking_id), [`DELETE /booking/{booking_id}`](#delete-bookingbooking_id), [`POST /booking/hiker/{hiker_id}`](#post-bookinghikerhiker_id), [`POST /register`](#post-register), [`POST /login`](#post-login), [`POST /token`](#post-token), [`POST /logout`](#post-logout), [`GET /users/me`](#get-usersme), [`POST /auth/forgot-password`](#post-authforgot-password), [`POST /auth/reset-password`](#post-authreset-password), [`POST /auth/change-password`](#post-authchange-password), [`GET /profileCheck`](#get-profilecheck), [`POST /registerHiker`](#post-registerhiker), [`POST /registerGuest`](#post-registerguest), [`DELETE /guests/{guest_id}`](#delete-guestsguest_id), [`GET /tables`](#get-tables), [`POST /tables`](#post-tables), [`GET /slots`](#get-slots), [`GET /slots/{id}`](#get-slotsid), [`POST /slots`](#post-slots), [`POST /slots/{id}/tables`](#post-slotsidtables), [`POST /slots/{id}/copy`](#post-slotsidcopy)
-  - [Objects](#objects): [`Table`](#table-object), [`TableCreate`](#tablecreate-object), [`Slot`](#slot-object), [`SlotCreate`](#slotcreate-object), [`SlotTablesAdd`](#slottablesadd-object), [`CopySlotRequest`](#copyslotrequest-object), [`SlotAvailability`](#slotavailability-object), [`SlotDetail`](#slotdetail-object), [`SlotTableInfo`](#slottableinfo-object), [`BookingCreate`](#bookingcreate-object), [`BookingRequirementCreate`](#bookingrequirementcreate-object), [`BookingUpdate`](#bookingupdate-object), [`BookingResponse`](#bookingresponse-object), [`BookingDetails`](#bookingdetails-object), [`AvailabilityResponse`](#availabilityresponse-object), [`RegisterRequest`](#registerrequest-object), [`RegisterRequestEmployee`](#registerrequestemployee-object), [`Guest`](#guest-object), [`LoginRequest`](#loginrequest-object), [`UserPublic`](#userpublic-object), [`UserBookingCreation`](#userbookingcreation-object), [`TokenResponse`](#tokenresponse-object), [`ResetPasswordRequest`](#resetpasswordrequest-object), [`ChangePasswordRequest`](#changepasswordrequest-object)
+  - [Routes](#routes): [`GET /slot`](#get-slot), [`GET /slot/{id}`](#get-slotid), [`GET /availability`](#get-availability), [`POST /booking`](#post-booking), [`GET /booking`](#get-booking), [`PATCH /booking/{booking_id}`](#patch-bookingbooking_id), [`DELETE /booking/{booking_id}`](#delete-bookingbooking_id), [`POST /booking/hiker/{hiker_id}`](#post-bookinghikerhiker_id), [`POST /register`](#post-register), [`POST /login`](#post-login), [`POST /token`](#post-token), [`POST /logout`](#post-logout), [`GET /users/me`](#get-usersme), [`POST /auth/forgot-password`](#post-authforgot-password), [`POST /auth/reset-password`](#post-authreset-password), [`POST /auth/change-password`](#post-authchange-password), [`GET /profileCheck`](#get-profilecheck), [`POST /registerHiker`](#post-registerhiker), [`POST /registerGuest`](#post-registerguest), [`DELETE /guests/{guest_id}`](#delete-guestsguest_id), [`GET /tables`](#get-tables), [`POST /tables`](#post-tables), [`GET /slots`](#get-slots), [`GET /slots/{id}`](#get-slotsid), [`POST /slots`](#post-slots), [`POST /slots/{id}/tables`](#post-slotsidtables), [`POST /slots/{id}/copy`](#post-slotsidcopy), [`PUT /slots/{id}/menu`](#put-slotsidmenu)
+  - [Objects](#objects): [`Table`](#table-object), [`TableCreate`](#tablecreate-object), [`MenuUpdate`](#menuupdate-object), [`PublicMenu`](#publicmenu-object), [`Slot`](#slot-object), [`SlotCreate`](#slotcreate-object), [`SlotTablesAdd`](#slottablesadd-object), [`CopySlotRequest`](#copyslotrequest-object), [`SlotAvailability`](#slotavailability-object), [`SlotDetail`](#slotdetail-object), [`SlotTableInfo`](#slottableinfo-object), [`BookingCreate`](#bookingcreate-object), [`BookingRequirementCreate`](#bookingrequirementcreate-object), [`BookingUpdate`](#bookingupdate-object), [`BookingResponse`](#bookingresponse-object), [`BookingDetails`](#bookingdetails-object), [`AvailabilityResponse`](#availabilityresponse-object), [`RegisterRequest`](#registerrequest-object), [`RegisterRequestEmployee`](#registerrequestemployee-object), [`Guest`](#guest-object), [`LoginRequest`](#loginrequest-object), [`UserPublic`](#userpublic-object), [`UserBookingCreation`](#userbookingcreation-object), [`TokenResponse`](#tokenresponse-object), [`ResetPasswordRequest`](#resetpasswordrequest-object), [`ChangePasswordRequest`](#changepasswordrequest-object)
   - [Errors](#errors)
 
 ## Overview
@@ -212,6 +212,17 @@ A physical table of the hut.
 | `capacity` | INTEGER | CHECK `> 0` | Total seats          |
 | `location` | VARCHAR |             | Where the table is   |
 
+#### `menu`
+
+A reusable menu text assigned to one or more slots.
+
+| Column       | Type     | Constraints | Description                        |
+|--------------|----------|-------------|------------------------------------|
+| `id`         | INTEGER  | PK          | Menu identifier                    |
+| `text_menu`  | VARCHAR  |             | Markdown menu text                 |
+| `created_at` | DATETIME |             | Creation time                      |
+| `predefined` | BOOLEAN  |             | Whether the menu is a reusable preset |
+
 #### `slot`
 
 A time window that can be booked.
@@ -222,6 +233,7 @@ A time window that can be booked.
 | `start_time` | DATETIME |                | Start of the slot         |
 | `end_time`   | DATETIME |                | End of the slot           |
 | `created_by` | INTEGER  | FK → [`user.id`](#user) | User who defined the slot |
+| `menu_id`    | INTEGER  | FK → [`menu.id`](#menu), nullable | Menu assigned to the slot |
 
 #### `slot_table`
 
@@ -377,6 +389,7 @@ Not every branch has all the routes. The last column of the table says where eac
 | POST   | [`/slots`](#post-slots)                                   | Yes, `Employee` or `Warden` | [`SlotCreate`](#slotcreate-object) body                                 | `201` [`Slot`](#slot-object)                                            | [`401`, `403`, `422`](#post-slots-errors)                                     | dev    |
 | POST   | [`/slots/{id}/tables`](#post-slotsidtables)               | Yes, `Employee` or `Warden` | `id` in the path, [`SlotTablesAdd`](#slottablesadd-object) body         | `200` [`SlotDetail`](#slotdetail-object)                                | [`400`, `401`, `403`, `404`, `409`, `422`](#post-slotsidtables-errors)        | dev    |
 | POST   | [`/slots/{id}/copy`](#post-slotsidcopy)                   | Yes, `Employee` or `Warden` | `id` in the path, [`CopySlotRequest`](#copyslotrequest-object) body     | `200` [`SlotDetail`](#slotdetail-object)                                | [`400`, `401`, `403`, `404`, `409`, `422`](#post-slotsidcopy-errors)          | dev    |
+| PUT    | [`/slots/{id}/menu`](#put-slotsidmenu)                     | Yes, `Employee` or `Warden` | `id` in the path, [`MenuUpdate`](#menuupdate-object) body               | `200` [`PublicMenu`](#publicmenu-object)                                | [`400`, `401`, `403`, `404`, `422`](#put-slotsidmenu-errors)                  | dev    |
 
 The `/slot` routes are public and are used by the hikers to choose a slot. The `/slots` routes are for the hut staff and show every slot, also the full, closed or past ones.
 
@@ -393,6 +406,7 @@ The `/slot` routes are public and are used by the hikers to choose a slot. The `
 2. Call [`GET /tables`](#get-tables) to get the `id` of the tables. Create any missing table with [`POST /tables`](#post-tables).
 3. Create the slot with [`POST /slots`](#post-slots). The new slot has no tables yet.
 4. Give the slot its tables, either by listing them with [`POST /slots/{id}/tables`](#post-slotsidtables) or by copying them from another slot with [`POST /slots/{id}/copy`](#post-slotsidcopy).
+5. Assign or edit its menu with [`PUT /slots/{id}/menu`](#put-slotsidmenu). This is only allowed before the slot starts.
 
 A slot with no tables has no free seats, so it doesn't appear in [`GET /slot`](#get-slot) and hikers can't book it.
 
@@ -720,6 +734,20 @@ The server does not check:
 
 The new slot has no tables. Add them with [`POST /slots/{id}/tables`](#post-slotsidtables) or [`POST /slots/{id}/copy`](#post-slotsidcopy).
 
+#### `PUT /slots/{id}/menu`
+
+Assigns a menu to the slot or replaces its current menu. Only employees and wardens can call this route, and the slot must not have started.
+
+The [`MenuUpdate`](#menuupdate-object) body must contain at least one of `source_menu_id` or `text_menu`:
+
+- `source_menu_id` alone reuses the existing menu row for this slot; multiple slots can refer to that row;
+- `text_menu` creates a new menu with the supplied text;
+- if both are provided with text different from the source, a new menu row is created with that text; if the text is unchanged, the existing source row is reused.
+
+The source menu is never modified. If a slot that shares a menu is later updated with different text, the route creates a new row for that slot only (copy-on-write), leaving other slots unchanged. If the resolved text is already assigned to the slot, the current row is returned without creating a duplicate. The response is `200` with the assigned [`PublicMenu`](#publicmenu-object).
+
+The request is rejected if the slot has started or is in the past, or if the body contains neither field, a blank menu text, or text longer than 2,000 characters. See [`PUT /slots/{id}/menu` errors](#put-slotsidmenu-errors).
+
 #### `POST /slots/{id}/tables`
 
 Adds tables to the slot `id` from a [`SlotTablesAdd`](#slottablesadd-object) and answers `200` with the updated [`SlotDetail`](#slotdetail-object). Each table becomes a [`slot_table`](#slot_table) row with all its seats free (`occupied_seats = 0`).
@@ -757,12 +785,14 @@ If the source has no tables, nothing is copied and the answer is still a `200`.
 
 ### Objects
 
-The objects used by the routes, defined in [`models/table.py`](../backend/app/models/table.py), [`models/slot.py`](../backend/app/models/slot.py), [`models/booking.py`](../backend/app/models/booking.py), [`models/booking_requirement.py`](../backend/app/models/booking_requirement.py), [`models/auth.py`](../backend/app/models/auth.py) and [`models/user.py`](../backend/app/models/user.py):
+The objects used by the routes, defined in [`models/table.py`](../backend/app/models/table.py), [`models/menu.py`](../backend/app/models/menu.py), [`models/slot.py`](../backend/app/models/slot.py), [`models/booking.py`](../backend/app/models/booking.py), [`models/booking_requirement.py`](../backend/app/models/booking_requirement.py), [`models/auth.py`](../backend/app/models/auth.py) and [`models/user.py`](../backend/app/models/user.py):
 
 | Object                                         | Used by                                      | Built from                                     |
 |------------------------------------------------|----------------------------------------------|------------------------------------------------|
 | [`Table`](#table-object)                       | Returned by [`GET /tables`](#get-tables), [`POST /tables`](#post-tables) | [`table`](#table)  |
 | [`TableCreate`](#tablecreate-object)           | Body of [`POST /tables`](#post-tables)       | -                                              |
+| [`MenuUpdate`](#menuupdate-object)             | Body of [`PUT /slots/{id}/menu`](#put-slotsidmenu) | -                                       |
+| [`PublicMenu`](#publicmenu-object)             | Returned by [`PUT /slots/{id}/menu`](#put-slotsidmenu) | [`menu`](#menu)                         |
 | [`Slot`](#slot-object)                         | Returned by [`GET /slots`](#get-slots), [`POST /slots`](#post-slots) | [`slot`](#slot)        |
 | [`SlotCreate`](#slotcreate-object)             | Body of [`POST /slots`](#post-slots)         | -                                              |
 | [`SlotTablesAdd`](#slottablesadd-object)       | Body of [`POST /slots/{id}/tables`](#post-slotsidtables) | -                                  |
@@ -826,6 +856,26 @@ The body of [`POST /tables`](#post-tables).
 }
 ```
 
+#### `MenuUpdate` object
+
+The body of [`PUT /slots/{id}/menu`](#put-slotsidmenu). At least one of `source_menu_id` or `text_menu` is required.
+
+| Field            | Type           | Description                                             |
+|------------------|----------------|---------------------------------------------------------|
+| `source_menu_id` | int or null    | Existing menu to reuse; if set, must be greater than `0` |
+| `text_menu`      | string or null | Markdown text, from 1 to 2,000 characters               |
+
+Use `source_menu_id` alone to reuse its menu row, `text_menu` alone to create a new menu, or both to create a modified menu based on the source. When both fields are sent, `text_menu` is the complete final text, not a patch. If it equals the source text, the source row is reused; otherwise a new row is created. Editing a shared menu for one slot uses copy-on-write.
+
+#### `PublicMenu` object
+
+The menu returned by [`PUT /slots/{id}/menu`](#put-slotsidmenu).
+
+| Field       | Type   | Description     |
+|-------------|--------|-----------------|
+| `id`        | int    | Menu identifier |
+| `text_menu` | string | Markdown text   |
+
 #### `Slot` object
 
 A slot without its tables, as stored in [`slot`](#slot). Use [`GET /slots/{id}`](#get-slotsid) to see its tables.
@@ -836,6 +886,7 @@ A slot without its tables, as stored in [`slot`](#slot). Use [`GET /slots/{id}`]
 | `start_time` | datetime | Start of the slot                              |
 | `end_time`   | datetime | End of the slot                                |
 | `created_by` | int      | Id of the [`user`](#user) who defined the slot |
+| `menu_id`    | int or null | Id of the [`menu`](#menu) assigned to the slot |
 
 ```json
 {
@@ -1516,6 +1567,18 @@ An unknown email is not an error: the answer is the same `201`.
 | `404` | `Source or target slot not found`                | No slot with the `id` of the path or with `target_slot_id` |
 | `400` | `Source and target slots must differ`            | `target_slot_id` is the `id` of the path                   |
 | `409` | `A table is already assigned to the target slot` | A table of the source is already in the target             |
+
+#### `PUT /slots/{id}/menu` errors
+
+| Code  | Message                                            | When                                                               |
+|-------|----------------------------------------------------|--------------------------------------------------------------------|
+| `401` | `Not authenticated`                                | No cookie or token in the request                                  |
+| `401` | `Invalid or expired token`                         | The cookie or token is not valid                                   |
+| `403` | `Not enough permissions`                           | The user is not an `Employee` or a `Warden`                        |
+| `422` | Automatic                                          | `id` is not an integer, or the body has no source or text, or text is blank or over 2,000 characters |
+| `404` | `Slot not found`                                   | No slot with that id                                               |
+| `400` | `Cannot change the menu of a started or past slot` | The slot has started or is in the past                             |
+| `404` | `Menu not found`                                   | `source_menu_id` does not identify an existing menu                |
 
 [Back to top](#mountain-hut)
 
