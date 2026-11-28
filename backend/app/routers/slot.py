@@ -1,15 +1,16 @@
 from datetime import date, datetime, timedelta
-from zoneinfo import ZoneInfo
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlmodel import select
 
 from app.database import SessionDep
 from app.models import (
     CopySlotRequest,
     CurrentUser,
+    MenuUpdate,
+    PublicMenu,
     Roles,
     Slot,
     SlotAvailability,
@@ -22,10 +23,11 @@ from app.models import (
 )
 
 from app.services.user import EmployeeOrWarden
+from app.services.menu import get_future_slot, remove_slot_menu, replace_slot_menu
+from app.services.slot import HUT_TIMEZONE, hut_time as _hut_time, slot_start as _slot_start
 
 router = APIRouter(prefix="/slot", tags=["slot"])
 management_router = APIRouter(prefix="/slots", tags=["slot management"])
-HUT_TIMEZONE = ZoneInfo("Europe/Rome")
 
 
 @router.get("", response_model=list[SlotAvailability], status_code=200)
@@ -56,16 +58,6 @@ def get_slots(session: SessionDep):
         and now <= _slot_start(slot) - timedelta(hours=2)
     ]
 
-
-def _hut_time(value: datetime) -> datetime:
-    # sqlite gives the datetime back without its timezone: it is the hut's local time
-    if value.tzinfo is None:
-        return value.replace(tzinfo=HUT_TIMEZONE)
-    return value.astimezone(HUT_TIMEZONE)
-
-
-def _slot_start(slot: Slot) -> datetime:
-    return _hut_time(slot.start_time)
 
 @router.get("/{id}", response_model=SlotDetail, status_code=200)
 def get_slot_info(id: int, session: SessionDep):
@@ -198,3 +190,25 @@ def copy_slot_tables(
     session.add_all([SlotTable(slot_id=target.id, table_id=row.table_id) for row in source_tables])
     session.commit()
     return get_slot_info(target.id, session)
+
+
+@management_router.put("/{id}/menu", response_model=PublicMenu, status_code=status.HTTP_200_OK)
+def update_slot_menu(
+    id: int,
+    data: MenuUpdate,
+    session: SessionDep,
+    user: EmployeeOrWarden,
+):
+    slot = get_future_slot(session, id)
+    return replace_slot_menu(session, slot, data.text_menu)
+
+
+@management_router.delete("/{id}/menu", status_code=status.HTTP_204_NO_CONTENT)
+def delete_slot_menu(
+    id: int,
+    session: SessionDep,
+    user: EmployeeOrWarden,
+):
+    slot = get_future_slot(session, id)
+    remove_slot_menu(session, slot)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

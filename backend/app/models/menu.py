@@ -16,10 +16,8 @@ class PublicMenu(SQLModel):
     text_menu: str
 
 
-class MenuCreate(SQLModel):
-    slot_id: int                              # the slot that will serve this menu
+class _MenuText(SQLModel):
     text_menu: str = Field(max_length=2000)   # markdown: bold, italic, lists, sub-lists
-    predefined: bool = False                  # checkbox "add to predefined menus"
 
     @field_validator("text_menu")
     def not_blank(cls, value):
@@ -27,3 +25,12 @@ class MenuCreate(SQLModel):
         if not value:
             raise ValueError("text_menu must not be empty")
         return value
+
+
+class MenuCreate(_MenuText):
+    slot_id: int                              # the slot that will serve this menu
+    predefined: bool = False                  # checkbox "add to predefined menus"
+
+
+class MenuUpdate(_MenuText):
+    pass
