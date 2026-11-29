@@ -169,3 +169,21 @@ def copy_popular_hike(
 
     session.refresh(hike)
     return HikePublic(**hike.model_dump(), points=points_out)  # same points, same order as the popular hike
+
+
+@router.post("/{hike_id}/safeArrival", response_model=HikePublic, status_code=status.HTTP_200_OK)
+def set_safe_arrival(
+    hike_id: int,
+    session: SessionDep,
+    user: Annotated[CurrentUser, Depends(require_role(Roles.HIKER))],
+):
+    # only the hiker's own hike: someone else's (or a popular one, with no hiker) looks like a missing one
+    hike = session.exec(select(Hike).where(Hike.id == hike_id, Hike.hiker_id == user.id)).first()
+    if hike is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Hike not found")
+
+    hike.arrived = True
+    session.add(hike)
+    session.commit()  # a single update: no transaction block needed
+    session.refresh(hike)
+    return HikePublic(**hike.model_dump(), points=_points_of(session, [hike])[hike_id])
