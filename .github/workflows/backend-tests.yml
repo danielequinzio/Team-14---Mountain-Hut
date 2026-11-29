@@ -25,8 +25,8 @@ jobs:
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+          python -m pip install --only-binary :all: --upgrade pip
+          python -m pip install --only-binary :all: -r requirements.txt
 
       # settings (test folder, coverage options) come from backend/pyproject.toml.
       # pytest exits with 5 when there are no tests: not all the branches have them yet
@@ -71,8 +71,8 @@ jobs:
       # fastapi[standard] in the requirements adds the `fastapi run` command (server)
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+          python -m pip install --only-binary :all: --upgrade pip
+          python -m pip install --only-binary :all: -r requirements.txt
 
       - uses: actions/setup-node@v4
         with:
