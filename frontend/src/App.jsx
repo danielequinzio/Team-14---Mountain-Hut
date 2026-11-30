@@ -18,6 +18,7 @@ import ReserveForHiker from "./pages/ReserveForHiker";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import CancelBooking from "./pages/CancelBooking";
+import RegisterHike from "./pages/RegisterHike";
 
 export default function App() {
   return (
@@ -37,6 +38,14 @@ export default function App() {
               <Booking />
             </RequireRole>
           </StaffRedirect>
+        }
+      />
+      <Route
+        path="/register-hike"
+        element={
+          <RequireRole roles={[ROLES.HIKER]}>
+            <RegisterHike />
+          </RequireRole>
         }
       />
       <Route 

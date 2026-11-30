@@ -684,3 +684,57 @@ export async function cancelBooking(bookingId) {
     method: "DELETE",
   });
 }
+
+// ----------------------------------
+// HIKES (MH-20)
+// ----------------------------------
+
+// Suggested hikes are templates maintained by hut staff. A hiker can copy one
+// with their own schedule, or create a fully custom hike.
+export function getPopularHikes() {
+  return request("/hike/popular");
+}
+
+// Predefined points of interest available to hikers when planning a custom hike.
+export function getHikePoints() {
+  return request("/point");
+}
+
+export function createCustomPoint(name) {
+  return request("/point/custom", {
+    method: "POST",
+    body: JSON.stringify({ name: name.trim() }),
+  });
+}
+
+export function createHike({
+  name,
+  destination_name,
+  route_description,
+  start_time,
+  expected_arrival,
+  point_ids = [],
+}) {
+  return request("/hike", {
+    method: "POST",
+    body: JSON.stringify({
+      name,
+      destination_name,
+      route_description,
+      start_time,
+      expected_arrival,
+      point_ids,
+    }),
+  });
+}
+
+export function copyPopularHike({ hikeId, start_time, expected_arrival }) {
+  return request("/hike/popular/copy", {
+    method: "POST",
+    body: JSON.stringify({
+      hike_id: Number(hikeId),
+      start_time,
+      expected_arrival,
+    }),
+  });
+}
