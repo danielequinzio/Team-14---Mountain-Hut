@@ -17,12 +17,18 @@ class Hike(SQLModel, table=True):
     hiker_id: int | None = Field(default=None, foreign_key="user.id")  # None: hike not tied to a hiker
     name: str
     destination_name: str
+    description: str | None = None
     # a hiker's hike has real times; a suggested hike has none, only the average duration
     start_time: datetime | None = None
     expected_arrival: datetime | None = None
     duration_minutes: int | None = None
     arrived: bool = False
     suggested: bool = False  # a suggested hike may only go through predefined points
+
+
+def blank_to_none(text: str | None) -> str | None:
+    # a description is optional: one left blank is saved as no description
+    return (text or "").strip() or None
 
 
 class Point(SQLModel, table=True):
@@ -72,7 +78,10 @@ class HikeCreate(HikeTimes):
     # the times and their checks come from HikeTimes
     name: str
     destination_name: str
+    description: str | None = None
     point_ids: list[int] | None = None  # None or []: a hike without points of interest
+
+    _clean_description = field_validator("description")(blank_to_none)
 
     @field_validator("point_ids")
     @classmethod
@@ -87,8 +96,11 @@ class PopularHikeCreate(SQLModel):
     # what the staff sends: a suggested hike has no times and no hiker, only its average duration
     name: str
     destination_name: str
+    description: str | None = None
     duration_minutes: int = Field(gt=0)
     point_ids: list[int] = Field(min_length=1)  # only points of interest, at least one
+
+    _clean_description = field_validator("description")(blank_to_none)
 
     @field_validator("point_ids")
     @classmethod
@@ -124,6 +136,7 @@ class PopularHikePublic(SQLModel):
     id: int
     name: str
     destination_name: str
+    description: str | None = None
     duration_minutes: int
     points: list[PointPublic]
 
@@ -134,6 +147,7 @@ class HikePublic(SQLModel):
     hiker_id: int | None
     name: str
     destination_name: str
+    description: str | None = None
     start_time: datetime
     expected_arrival: datetime
     arrived: bool

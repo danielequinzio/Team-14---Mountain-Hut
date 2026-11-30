@@ -49,6 +49,7 @@ def create_hike(
             hiker_id=user.id,
             name=data.name,
             destination_name=data.destination_name,
+            description=data.description,
             start_time=data.start_time,
             expected_arrival=data.expected_arrival,
             arrived=False,
@@ -85,6 +86,7 @@ def create_popular_hike(data: PopularHikeCreate, session: SessionDep, user: Empl
         hike = Hike(
             name=data.name,
             destination_name=data.destination_name,
+            description=data.description,
             duration_minutes=data.duration_minutes,
             suggested=True,  # no hiker and no times: a template the hikers can follow
         )
@@ -149,7 +151,7 @@ def copy_popular_hike(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Popular hike not found")
 
     # copied now: the commit below expires the loaded objects
-    name, destination_name = popular.name, popular.destination_name
+    name, destination_name, description = popular.name, popular.destination_name, popular.description
     points_out = _points_of(session, [popular])[data.hike_id]
 
     # the hike and its points are saved together, or not at all
@@ -158,6 +160,7 @@ def copy_popular_hike(
             hiker_id=user.id,
             name=name,
             destination_name=destination_name,
+            description=description,
             start_time=data.start_time,
             expected_arrival=data.expected_arrival,
             arrived=False,
