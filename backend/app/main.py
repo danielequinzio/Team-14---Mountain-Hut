@@ -32,6 +32,7 @@ async def lifespan(app: FastAPI):
     drop_username_unique_constraint()
     migrate_hike_table()
     SQLModel.metadata.create_all(engine)  # creates db + table on startup
+    add_hike_description()
     add_slot_table_occupied_seats()
     add_user_profile_columns()
     make_user_email_nullable()  # after add_user_profile_columns: the copy needs every column
@@ -97,13 +98,18 @@ POINTS = [
 ]
 
 HIKES = [
-    # name, destination, average duration in minutes, points in the order they are passed
-    ("Sportinia loop", "Sportinia", 180, ["Sauze d'Oulx", "Clotes", "Sportinia"]),
-    ("Lago Nero", "Lago Nero", 300, ["Sauze d'Oulx", "Sportinia", "Lago Nero"]),
-    ("Monte Genevris", "Monte Genevris", 360, ["Sauze d'Oulx", "Sportinia", "Monte Genevris"]),
+    # name, destination, average duration in minutes, points in the order they are passed, description
+    ("Sportinia loop", "Sportinia", 180, ["Sauze d'Oulx", "Clotes", "Sportinia"],
+     "From Sauze d'Oulx to Sportinia, passing through Clotes."),
+    ("Lago Nero", "Lago Nero", 300, ["Sauze d'Oulx", "Sportinia", "Lago Nero"],
+     "From Sauze d'Oulx to the lake, passing through Sportinia."),
+    ("Monte Genevris", "Monte Genevris", 360, ["Sauze d'Oulx", "Sportinia", "Monte Genevris"],
+     "From Sauze d'Oulx to Monte Genevris, passing through Sportinia."),
     ("Colle Basset and Monte Fraiteve", "Monte Fraiteve", 420,
-     ["Sauze d'Oulx", "Sportinia", "Colle Basset", "Monte Fraiteve"]),
-    ("Lago Laune", "Lago Laune", 360, ["Jouvenceaux", "Sauze d'Oulx", "Monte Triplex", "Lago Laune"]),
+     ["Sauze d'Oulx", "Sportinia", "Colle Basset", "Monte Fraiteve"],
+     "From Sauze d'Oulx to Monte Fraiteve, passing through Sportinia and Colle Basset."),
+    ("Lago Laune", "Lago Laune", 360, ["Jouvenceaux", "Sauze d'Oulx", "Monte Triplex", "Lago Laune"],
+     "From Jouvenceaux to the lake, passing through Sauze d'Oulx and Monte Triplex."),
 ]
 
 BOOKINGS = [
@@ -159,6 +165,23 @@ def migrate_hike_table(): # pragma: no cover
         connection.exec_driver_sql("DROP TABLE hike")
         connection.exec_driver_sql("ALTER TABLE hike_new RENAME TO hike")
         connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+
+
+def add_hike_description(): # pragma: no cover
+    # older dbs have no description: the column is added empty, and filled only for the seeded
+    # suggested hikes, which seed_hikes doesn't add again
+    inspector = inspect(engine)
+    if not inspector.has_table("hike"):
+        return
+    if "description" in {column["name"] for column in inspector.get_columns("hike")}:
+        return
+
+    with engine.begin() as connection:
+        connection.exec_driver_sql("ALTER TABLE hike ADD COLUMN description VARCHAR")
+        for name, _, _, _, description in HIKES:
+            connection.exec_driver_sql(
+                "UPDATE hike SET description = ? WHERE name = ? AND suggested = 1", (description, name)
+            )
 
 
 def drop_unused_salt_column(): # pragma: no cover
@@ -315,10 +338,10 @@ def seed_hikes(session: Session): # pragma: no cover
         return
     points = {point.name: point for point in session.exec(select(Point).where(Point.predefined == True))}  # noqa: E712
     with transaction(session):
-        for name, destination, duration_minutes, stops in HIKES:
+        for name, destination, duration_minutes, stops, description in HIKES:
             # no start/arrival: a suggested hike only says how long it takes on average
             hike = Hike(name=name, destination_name=destination, duration_minutes=duration_minutes,
-                        suggested=True)
+                        description=description, suggested=True)
             session.add(hike)
             session.flush()  # gives the hike its id, needed by hike_point
             session.add_all([HikePoint(hike_id=hike.id, point_id=points[stop].id) for stop in stops])
