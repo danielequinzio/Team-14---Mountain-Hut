@@ -710,7 +710,7 @@ export function createCustomPoint(name) {
 export function createHike({
   name,
   destination_name,
-  route_description,
+  description,
   start_time,
   expected_arrival,
   point_ids = [],
@@ -720,7 +720,7 @@ export function createHike({
     body: JSON.stringify({
       name,
       destination_name,
-      route_description,
+      description,
       start_time,
       expected_arrival,
       point_ids,
@@ -737,4 +737,8 @@ export function copyPopularHike({ hikeId, start_time, expected_arrival }) {
       expected_arrival,
     }),
   });
+}
+
+export function getMyHikes() {
+  return request("/hike/mine");
 }

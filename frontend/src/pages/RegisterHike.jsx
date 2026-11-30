@@ -64,7 +64,7 @@ export default function RegisterHike() {
     if (mode !== "popular" || !selectedPopular) return;
     setName(selectedPopular.name || "");
     setDestination(selectedPopular.destination_name || "");
-    setRouteDescription(selectedPopular.route_description || "");
+    setRouteDescription((selectedPopular.description ?? selectedPopular.route_description) || "");
     setSelectedPointIds((selectedPopular.points || []).map((point) => point.id));
   }, [mode, selectedPopular]);
 
@@ -141,13 +141,13 @@ export default function RegisterHike() {
         await createHike({
           name: name.trim(),
           destination_name: destination.trim(),
-          route_description: routeDescription.trim(),
+          description: routeDescription.trim(),
           ...schedule,
           point_ids: selectedPointIds,
         });
       }
       setSuccess(true);
-      navigate("/my-hikes", { state: { registered: true } });
+      navigate("/my-bookings?view=hikes", { state: { registered: true } });
     } catch (submitError) {
       setError(getErrorMessage(submitError));
     } finally {
@@ -202,7 +202,7 @@ export default function RegisterHike() {
                 {selectedPopular && <div className="popular-summary">
                   <div><span>DESTINATION</span><strong>{selectedPopular.destination_name}</strong></div>
                   <div><span>AVERAGE DURATION</span><strong>{selectedPopular.duration_minutes} min</strong></div>
-                  {selectedPopular.route_description && <p>{selectedPopular.route_description}</p>}
+                  {(selectedPopular.description || selectedPopular.route_description) && <p>{selectedPopular.description || selectedPopular.route_description}</p>}
                   <div className="hike-point-chips">{selectedPopularPoints.map((point) => <span key={point.id}>{point.name}</span>)}</div>
                 </div>}
                 {!popularHikes.length && <p className="hike-muted">You can register a custom hike instead.</p>}
@@ -264,7 +264,7 @@ export default function RegisterHike() {
 
           {error && <div className="hike-alert error" role="alert">{error}</div>}
           {success && <div className="hike-alert success" role="status">Your hike has been registered.</div>}
-          <div className="hike-submit-row">
+          <div className="hike-submit-row" style={{ justifyContent: "flex-end" }}>
             <button type="submit" className="confirm-button" disabled={loading || submitting || (mode === "popular" && !selectedPopular)}>
               {submitting ? "Registering…" : "Register hike"}<span aria-hidden="true">→</span>
             </button>

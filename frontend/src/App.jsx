@@ -40,14 +40,6 @@ export default function App() {
           </StaffRedirect>
         }
       />
-      <Route
-        path="/register-hike"
-        element={
-          <RequireRole roles={[ROLES.HIKER]}>
-            <RegisterHike />
-          </RequireRole>
-        }
-      />
       <Route 
         path="/my-bookings"
         element={
@@ -60,6 +52,28 @@ export default function App() {
           <RequireRole roles={[ROLES.HIKER]}>
             <ChangeBooking />
           </RequireRole>
+        }
+      />
+      <Route
+        path="/cancel-booking/:bookingId"
+        element={
+          <RequireRole roles={[ROLES.HIKER]}>
+            <CancelBooking />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/register-hike"
+        element={
+          <RequireRole roles={[ROLES.HIKER]}>
+            <RegisterHike />
+          </RequireRole>
+        }
+      />
+      <Route 
+        path="/my-hikes" 
+        element={
+          <Navigate to="/my-bookings?view=hikes" replace />
         }
       />
       <Route
@@ -99,14 +113,6 @@ export default function App() {
         element={
           <RequireRole roles={STAFF_ROLES}>
             <ReserveForHiker />
-          </RequireRole>
-        }
-      />
-      <Route
-        path="/cancel-booking/:bookingId"
-        element={
-          <RequireRole roles={[ROLES.HIKER]}>
-            <CancelBooking />
           </RequireRole>
         }
       />
