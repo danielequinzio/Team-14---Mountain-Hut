@@ -9,6 +9,7 @@ from app.database import SessionDep
 from app.models import (
     CopySlotRequest,
     CurrentUser,
+    Menu,
     PublicMenu,
     Roles,
     Slot,
@@ -86,13 +87,16 @@ def get_slot_info(id: int, session: SessionDep):
             )
         )
 
+    menu = session.get(Menu, slot.menu_id) if slot.menu_id is not None else None
+
     return SlotDetail(
             id=slot.id,
             tables=tables,
             start_time=slot.start_time,
             end_time=slot.end_time,
             created_by = slot.created_by,
-            menu_id=slot.menu_id
+            menu_id=slot.menu_id,
+            text_menu=menu.text_menu if menu else None,
         )
 
 
@@ -192,7 +196,12 @@ def copy_slot_tables(
     existing = set(session.exec(select(SlotTable.table_id).where(SlotTable.slot_id == target.id)).all())
     if existing.intersection({row.table_id for row in source_tables}):
         raise HTTPException(status.HTTP_409_CONFLICT, "A table is already assigned to the target slot")
+    if source.menu_id is not None:
+        get_future_slot(session, target.id)  # like the other menu routes: 400 if the target has started
     session.add_all([SlotTable(slot_id=target.id, table_id=row.table_id) for row in source_tables])
+    if source.menu_id is not None:  # a source without a menu leaves the target's one as it is
+        target.menu_id = source.menu_id
+        session.add(target)
     session.commit()
     return get_slot_info(target.id, session)
 

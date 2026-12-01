@@ -63,5 +63,6 @@ class SlotDetail(SQLModel):
     start_time: datetime
     end_time: datetime
     created_by: int
-    menu_id: int | None = None    
+    menu_id: int | None = None
+    text_menu: str | None = None  # the description of the menu, None if the slot has no menu
     tables: list[SlotTableInfo]
