@@ -15,8 +15,8 @@
   - [Database](#database): [`user`](#user), [`table`](#table), [`menu`](#menu), [`slot`](#slot), [`slot_table`](#slot_table), [`booking`](#booking), [`booking_table`](#booking_table), [`booking_requirement`](#booking_requirement), [`pwd_reset`](#pwd_reset)
 - [Backend EndPoint](#backend-endpoint)
   - [Authentication](#authentication)
-  - [Routes](#routes): [`GET /slot`](#get-slot), [`GET /slot/{id}`](#get-slotid), [`GET /availability`](#get-availability), [`POST /booking`](#post-booking), [`GET /booking`](#get-booking), [`PATCH /booking/{booking_id}`](#patch-bookingbooking_id), [`DELETE /booking/{booking_id}`](#delete-bookingbooking_id), [`POST /booking/hiker/{hiker_id}`](#post-bookinghikerhiker_id), [`POST /register`](#post-register), [`POST /login`](#post-login), [`POST /token`](#post-token), [`POST /logout`](#post-logout), [`GET /users/me`](#get-usersme), [`POST /auth/forgot-password`](#post-authforgot-password), [`POST /auth/reset-password`](#post-authreset-password), [`POST /auth/change-password`](#post-authchange-password), [`GET /profileCheck`](#get-profilecheck), [`POST /registerHiker`](#post-registerhiker), [`POST /registerGuest`](#post-registerguest), [`DELETE /guests/{guest_id}`](#delete-guestsguest_id), [`GET /tables`](#get-tables), [`POST /tables`](#post-tables), [`GET /slots`](#get-slots), [`GET /slots/{id}`](#get-slotsid), [`POST /slots`](#post-slots), [`POST /slots/{id}/tables`](#post-slotsidtables), [`POST /slots/{id}/copy`](#post-slotsidcopy), [`PUT /slots/{id}/menu`](#put-slotsidmenu)
-  - [Objects](#objects): [`Table`](#table-object), [`TableCreate`](#tablecreate-object), [`MenuUpdate`](#menuupdate-object), [`PublicMenu`](#publicmenu-object), [`Slot`](#slot-object), [`SlotCreate`](#slotcreate-object), [`SlotTablesAdd`](#slottablesadd-object), [`CopySlotRequest`](#copyslotrequest-object), [`SlotAvailability`](#slotavailability-object), [`SlotDetail`](#slotdetail-object), [`SlotTableInfo`](#slottableinfo-object), [`BookingCreate`](#bookingcreate-object), [`BookingRequirementCreate`](#bookingrequirementcreate-object), [`BookingUpdate`](#bookingupdate-object), [`BookingResponse`](#bookingresponse-object), [`BookingDetails`](#bookingdetails-object), [`AvailabilityResponse`](#availabilityresponse-object), [`RegisterRequest`](#registerrequest-object), [`RegisterRequestEmployee`](#registerrequestemployee-object), [`Guest`](#guest-object), [`LoginRequest`](#loginrequest-object), [`UserPublic`](#userpublic-object), [`UserBookingCreation`](#userbookingcreation-object), [`TokenResponse`](#tokenresponse-object), [`ResetPasswordRequest`](#resetpasswordrequest-object), [`ChangePasswordRequest`](#changepasswordrequest-object)
+  - [Routes](#routes): [`GET /slot`](#get-slot), [`GET /slot/{id}`](#get-slotid), [`GET /availability`](#get-availability), [`POST /booking`](#post-booking), [`GET /booking`](#get-booking), [`PATCH /booking/{booking_id}`](#patch-bookingbooking_id), [`DELETE /booking/{booking_id}`](#delete-bookingbooking_id), [`POST /booking/hiker/{hiker_id}`](#post-bookinghikerhiker_id), [`POST /register`](#post-register), [`POST /login`](#post-login), [`POST /token`](#post-token), [`POST /logout`](#post-logout), [`GET /users/me`](#get-usersme), [`POST /auth/forgot-password`](#post-authforgot-password), [`POST /auth/reset-password`](#post-authreset-password), [`POST /auth/change-password`](#post-authchange-password), [`GET /profileCheck`](#get-profilecheck), [`POST /registerHiker`](#post-registerhiker), [`POST /registerGuest`](#post-registerguest), [`DELETE /guests/{guest_id}`](#delete-guestsguest_id), [`GET /tables`](#get-tables), [`POST /tables`](#post-tables), [`GET /menus`](#get-menus), [`GET /menus/{id}`](#get-menusid), [`POST /menus`](#post-menus), [`PATCH /menus/{id}`](#patch-menusid), [`DELETE /menus/{id}`](#delete-menusid), [`GET /slots`](#get-slots), [`GET /slots/{id}`](#get-slotsid), [`POST /slots`](#post-slots), [`POST /slots/{id}/tables`](#post-slotsidtables), [`POST /slots/{id}/copy`](#post-slotsidcopy), [`PUT /slots/{id}/menu`](#put-slotsidmenu), [`DELETE /slots/{id}/menu`](#delete-slotsidmenu)
+  - [Objects](#objects): [`Table`](#table-object), [`TableCreate`](#tablecreate-object), [`MenuCreate`](#menucreate-object), [`MenuPatch`](#menupatch-object), [`SlotMenuUpdate`](#slotmenuupdate-object), [`PublicMenu`](#publicmenu-object), [`Slot`](#slot-object), [`SlotCreate`](#slotcreate-object), [`SlotTablesAdd`](#slottablesadd-object), [`CopySlotRequest`](#copyslotrequest-object), [`SlotAvailability`](#slotavailability-object), [`SlotDetail`](#slotdetail-object), [`SlotTableInfo`](#slottableinfo-object), [`BookingCreate`](#bookingcreate-object), [`BookingRequirementCreate`](#bookingrequirementcreate-object), [`BookingUpdate`](#bookingupdate-object), [`BookingResponse`](#bookingresponse-object), [`BookingDetails`](#bookingdetails-object), [`AvailabilityResponse`](#availabilityresponse-object), [`RegisterRequest`](#registerrequest-object), [`RegisterRequestEmployee`](#registerrequestemployee-object), [`Guest`](#guest-object), [`LoginRequest`](#loginrequest-object), [`UserPublic`](#userpublic-object), [`UserBookingCreation`](#userbookingcreation-object), [`TokenResponse`](#tokenresponse-object), [`ResetPasswordRequest`](#resetpasswordrequest-object), [`ChangePasswordRequest`](#changepasswordrequest-object)
   - [Errors](#errors)
 
 ## Overview
@@ -214,14 +214,14 @@ A physical table of the hut.
 
 #### `menu`
 
-A reusable menu text assigned to one or more slots.
+A menu text that can be stored independently and assigned to one or more slots.
 
 | Column       | Type     | Constraints | Description                        |
 |--------------|----------|-------------|------------------------------------|
 | `id`         | INTEGER  | PK          | Menu identifier                    |
 | `text_menu`  | VARCHAR  |             | Markdown menu text                 |
 | `created_at` | DATETIME |             | Creation time                      |
-| `predefined` | BOOLEAN  |             | Whether the menu is a reusable preset |
+| `predefined` | BOOLEAN  |             | Whether the menu appears in the reusable preset list |
 
 #### `slot`
 
@@ -351,7 +351,7 @@ Passwords are stored as Argon2 hashes in `password_hash`, never in clear text.
 
 ### Routes
 
-All the routes of the backend, defined in [`routers/slot.py`](../backend/app/routers/slot.py), [`routers/booking.py`](../backend/app/routers/booking.py), [`routers/availability.py`](../backend/app/routers/availability.py), [`routers/auth.py`](../backend/app/routers/auth.py), [`routers/tables.py`](../backend/app/routers/tables.py) and `routers/user.py`. Click a route for its details, or its errors for the list of errors it can return.
+All the routes of the backend, defined in [`routers/slot.py`](../backend/app/routers/slot.py), [`routers/menu.py`](../backend/app/routers/menu.py), [`routers/booking.py`](../backend/app/routers/booking.py), [`routers/availability.py`](../backend/app/routers/availability.py), [`routers/auth.py`](../backend/app/routers/auth.py), [`routers/tables.py`](../backend/app/routers/tables.py) and `routers/user.py`. Click a route for its details, or its errors for the list of errors it can return.
 
 Not every branch has all the routes. The last column of the table says where each route is:
 
@@ -384,12 +384,18 @@ Not every branch has all the routes. The last column of the table says where eac
 | DELETE | [`/guests/{guest_id}`](#delete-guestsguest_id)            | Yes, `Employee` or `Warden` | `guest_id` in the path (int)                                            | `204` with no body                                                      | [`401`, `403`, `404`, `409`, `422`](#delete-guestsguest_id-errors)            | ui-v2  |
 | GET    | [`/tables`](#get-tables)                                  | Yes, `Employee` or `Warden` | -                                                                       | `200` list of [`Table`](#table-object)                                  | [`401`, `403`](#get-tables-errors)                                            | dev    |
 | POST   | [`/tables`](#post-tables)                                 | Yes, `Employee` or `Warden` | [`TableCreate`](#tablecreate-object) body                               | `201` [`Table`](#table-object)                                          | [`401`, `403`, `409`, `422`](#post-tables-errors)                             | dev    |
+| GET    | [`/menus`](#get-menus)                                    | Yes, `Employee` or `Warden` | -                                                                       | `200` list of [`PublicMenu`](#publicmenu-object)                        | [`401`, `403`](#get-menus-errors)                                             | dev    |
+| GET    | [`/menus/{id}`](#get-menusid)                             | No                          | `id` in the path (int)                                                  | `200` [`PublicMenu`](#publicmenu-object)                                | [`404`, `422`](#get-menusid-errors)                                           | dev    |
+| POST   | [`/menus`](#post-menus)                                   | Yes, `Employee` or `Warden` | [`MenuCreate`](#menucreate-object) body                                 | `201` [`PublicMenu`](#publicmenu-object)                                | [`401`, `403`, `422`](#post-menus-errors)                                     | dev    |
+| PATCH  | [`/menus/{id}`](#patch-menusid)                           | Yes, `Employee` or `Warden` | `id` in the path, [`MenuPatch`](#menupatch-object) body                 | `200` [`PublicMenu`](#publicmenu-object)                                | [`401`, `403`, `404`, `409`, `422`](#patch-menusid-errors)                    | dev    |
+| DELETE | [`/menus/{id}`](#delete-menusid)                          | Yes, `Employee` or `Warden` | `id` in the path (int)                                                  | `204` with no body                                                      | [`401`, `403`, `404`, `409`, `422`](#delete-menusid-errors)                   | dev    |
 | GET    | [`/slots`](#get-slots)                                    | Yes, `Employee` or `Warden` | Optional query: `date`, `from_date`, `to_date`                          | `200` list of [`Slot`](#slot-object)                                    | [`400`, `401`, `403`, `422`](#get-slots-errors)                               | dev    |
 | GET    | [`/slots/{id}`](#get-slotsid)                             | Yes, `Employee` or `Warden` | `id` in the path (int)                                                  | `200` [`SlotDetail`](#slotdetail-object)                                | [`401`, `403`, `404`, `422`](#get-slotsid-errors)                             | dev    |
 | POST   | [`/slots`](#post-slots)                                   | Yes, `Employee` or `Warden` | [`SlotCreate`](#slotcreate-object) body                                 | `201` [`Slot`](#slot-object)                                            | [`401`, `403`, `422`](#post-slots-errors)                                     | dev    |
 | POST   | [`/slots/{id}/tables`](#post-slotsidtables)               | Yes, `Employee` or `Warden` | `id` in the path, [`SlotTablesAdd`](#slottablesadd-object) body         | `200` [`SlotDetail`](#slotdetail-object)                                | [`400`, `401`, `403`, `404`, `409`, `422`](#post-slotsidtables-errors)        | dev    |
 | POST   | [`/slots/{id}/copy`](#post-slotsidcopy)                   | Yes, `Employee` or `Warden` | `id` in the path, [`CopySlotRequest`](#copyslotrequest-object) body     | `200` [`SlotDetail`](#slotdetail-object)                                | [`400`, `401`, `403`, `404`, `409`, `422`](#post-slotsidcopy-errors)          | dev    |
-| PUT    | [`/slots/{id}/menu`](#put-slotsidmenu)                     | Yes, `Employee` or `Warden` | `id` in the path, [`MenuUpdate`](#menuupdate-object) body               | `200` [`PublicMenu`](#publicmenu-object)                                | [`400`, `401`, `403`, `404`, `422`](#put-slotsidmenu-errors)                  | dev    |
+| PUT    | [`/slots/{id}/menu`](#put-slotsidmenu)                     | Yes, `Employee` or `Warden` | `id` in the path, [`SlotMenuUpdate`](#slotmenuupdate-object) body       | `200` [`PublicMenu`](#publicmenu-object)                                | [`400`, `401`, `403`, `404`, `422`](#put-slotsidmenu-errors)                  | dev    |
+| DELETE | [`/slots/{id}/menu`](#delete-slotsidmenu)                  | Yes, `Employee` or `Warden` | `id` in the path (int)                                                  | `204` with no body                                                      | [`400`, `401`, `403`, `404`, `422`](#delete-slotsidmenu-errors)               | dev    |
 
 The `/slot` routes are public and are used by the hikers to choose a slot. The `/slots` routes are for the hut staff and show every slot, also the full, closed or past ones.
 
@@ -701,6 +707,28 @@ Creates a table of the hut from a [`TableCreate`](#tablecreate-object) and answe
 
 The `number` must not be used by another table, or the answer is a [`409`](#post-tables-errors). The new table is not added to any slot: use [`POST /slots/{id}/tables`](#post-slotsidtables) for that.
 
+#### `GET /menus`
+
+Returns the predefined menus as a list of [`PublicMenu`](#publicmenu-object), newest first. Each result includes `is_editable`, calculated from whether any slot references that menu. Requires an employee or warden login.
+
+#### `GET /menus/{id}`
+
+Returns one [`PublicMenu`](#publicmenu-object), whether or not it is predefined or assigned to a slot. The `is_editable` response field is calculated from its current slot associations. This route is public.
+
+#### `POST /menus`
+
+Creates a menu without associating it with a slot. The body is a [`MenuCreate`](#menucreate-object); the response is `201` with the created [`PublicMenu`](#publicmenu-object). The new menu has `is_editable: true`. Set `predefined` to `true` to include it in [`GET /menus`](#get-menus).
+
+#### `PATCH /menus/{id}`
+
+Updates only the fields supplied in the [`MenuPatch`](#menupatch-object) body (`text_menu`, `predefined`). This route is allowed only while the menu is not associated with any slot. A linked menu must be changed through [`PUT /slots/{id}/menu`](#put-slotsidmenu), which applies a slot-specific copy-on-write when the text changes.
+
+The response is `200` with the updated [`PublicMenu`](#publicmenu-object), whose `is_editable` remains `true`. It returns `404` if the menu does not exist, `409` if it is assigned to any slot, and `422` for an empty patch or invalid field.
+
+#### `DELETE /menus/{id}`
+
+Deletes a menu only if it is not associated with any slot. It returns `204` with no body, `404` if the menu does not exist, or `409` if any slot refers to it.
+
 #### `GET /slots`
 
 Returns the slots as a list of [`Slot`](#slot-object), ordered by `start_time`. Unlike [`GET /slot`](#get-slot), it also returns slots that are full, closed, in the past or without tables.
@@ -738,15 +766,20 @@ The new slot has no tables. Add them with [`POST /slots/{id}/tables`](#post-slot
 
 Assigns a menu to the slot or replaces its current menu. Only employees and wardens can call this route, and the slot must not have started.
 
-The [`MenuUpdate`](#menuupdate-object) body must contain at least one of `source_menu_id` or `text_menu`:
+The [`SlotMenuUpdate`](#slotmenuupdate-object) body must contain at least one of `source_menu_id` or `text_menu`:
 
 - `source_menu_id` alone reuses the existing menu row for this slot; multiple slots can refer to that row;
 - `text_menu` creates a new menu with the supplied text;
-- if both are provided with text different from the source, a new menu row is created with that text; if the text is unchanged, the existing source row is reused.
+- if both are provided with text different from the source, a new menu row is created with that text; if the text is unchanged, the existing source row is reused;
+- `predefined` marks a newly created menu as reusable in [`GET /menus`](#get-menus). It does not change an existing source menu.
 
 The source menu is never modified. If a slot that shares a menu is later updated with different text, the route creates a new row for that slot only (copy-on-write), leaving other slots unchanged. If the resolved text is already assigned to the slot, the current row is returned without creating a duplicate. The response is `200` with the assigned [`PublicMenu`](#publicmenu-object).
 
-The request is rejected if the slot has started or is in the past, or if the body contains neither field, a blank menu text, or text longer than 2,000 characters. See [`PUT /slots/{id}/menu` errors](#put-slotsidmenu-errors).
+The request is rejected if the slot has started or is in the past, or if the body contains neither `source_menu_id` nor `text_menu`, a blank menu text, or text longer than 2,000 characters. See [`PUT /slots/{id}/menu` errors](#put-slotsidmenu-errors).
+
+#### `DELETE /slots/{id}/menu`
+
+Removes the menu association from this slot without deleting the menu record. The route checks that this specific slot has not started; associations of the same menu to other slots are left unchanged. If the slot has no menu, the operation is a no-op and still returns `204`.
 
 #### `POST /slots/{id}/tables`
 
@@ -791,8 +824,10 @@ The objects used by the routes, defined in [`models/table.py`](../backend/app/mo
 |------------------------------------------------|----------------------------------------------|------------------------------------------------|
 | [`Table`](#table-object)                       | Returned by [`GET /tables`](#get-tables), [`POST /tables`](#post-tables) | [`table`](#table)  |
 | [`TableCreate`](#tablecreate-object)           | Body of [`POST /tables`](#post-tables)       | -                                              |
-| [`MenuUpdate`](#menuupdate-object)             | Body of [`PUT /slots/{id}/menu`](#put-slotsidmenu) | -                                       |
-| [`PublicMenu`](#publicmenu-object)             | Returned by [`PUT /slots/{id}/menu`](#put-slotsidmenu) | [`menu`](#menu)                         |
+| [`MenuCreate`](#menucreate-object)             | Body of [`POST /menus`](#post-menus)          | -                                              |
+| [`MenuPatch`](#menupatch-object)               | Body of [`PATCH /menus/{id}`](#patch-menusid) | -                                              |
+| [`SlotMenuUpdate`](#slotmenuupdate-object)     | Body of [`PUT /slots/{id}/menu`](#put-slotsidmenu) | -                                       |
+| [`PublicMenu`](#publicmenu-object)             | Returned by menu routes                       | [`menu`](#menu)                                |
 | [`Slot`](#slot-object)                         | Returned by [`GET /slots`](#get-slots), [`POST /slots`](#post-slots) | [`slot`](#slot)        |
 | [`SlotCreate`](#slotcreate-object)             | Body of [`POST /slots`](#post-slots)         | -                                              |
 | [`SlotTablesAdd`](#slottablesadd-object)       | Body of [`POST /slots/{id}/tables`](#post-slotsidtables) | -                                  |
@@ -856,7 +891,27 @@ The body of [`POST /tables`](#post-tables).
 }
 ```
 
-#### `MenuUpdate` object
+#### `MenuCreate` object
+
+The body of [`POST /menus`](#post-menus), which creates an unassigned menu.
+
+| Field       | Type   | Description                                   |
+|-------------|--------|-----------------------------------------------|
+| `text_menu` | string | Markdown text, from 1 to 2,000 characters     |
+| `predefined` | bool  | Whether to include the menu in `GET /menus`; defaults to `false` |
+
+#### `MenuPatch` object
+
+The body of [`PATCH /menus/{id}`](#patch-menusid). Include at least one field; only supplied fields are changed.
+
+| Field       | Type           | Description                                       |
+|-------------|----------------|---------------------------------------------------|
+| `text_menu` | string or null | New Markdown text, from 1 to 2,000 characters     |
+| `predefined` | bool or null  | Whether to include the menu in `GET /menus`       |
+
+Null values are not accepted. The menu must not be associated with any slot.
+
+#### `SlotMenuUpdate` object
 
 The body of [`PUT /slots/{id}/menu`](#put-slotsidmenu). At least one of `source_menu_id` or `text_menu` is required.
 
@@ -864,17 +919,22 @@ The body of [`PUT /slots/{id}/menu`](#put-slotsidmenu). At least one of `source_
 |------------------|----------------|---------------------------------------------------------|
 | `source_menu_id` | int or null    | Existing menu to reuse; if set, must be greater than `0` |
 | `text_menu`      | string or null | Markdown text, from 1 to 2,000 characters               |
+| `predefined`     | bool           | Mark a newly created menu as reusable; defaults to `false` |
 
-Use `source_menu_id` alone to reuse its menu row, `text_menu` alone to create a new menu, or both to create a modified menu based on the source. When both fields are sent, `text_menu` is the complete final text, not a patch. If it equals the source text, the source row is reused; otherwise a new row is created. Editing a shared menu for one slot uses copy-on-write.
+Use `source_menu_id` alone to reuse its menu row, `text_menu` alone to create a new menu, or both to create a modified menu based on the source. When both fields are sent, `text_menu` is the complete final text, not a patch. If it equals the source text, the source row is reused; otherwise a new row is created. The `predefined` option only applies when a new row is created. Editing a shared menu for one slot uses copy-on-write.
 
 #### `PublicMenu` object
 
-The menu returned by [`PUT /slots/{id}/menu`](#put-slotsidmenu).
+The menu returned by menu routes.
 
-| Field       | Type   | Description     |
-|-------------|--------|-----------------|
-| `id`        | int    | Menu identifier |
-| `text_menu` | string | Markdown text   |
+| Field       | Type   | Description                                      |
+|-------------|--------|--------------------------------------------------|
+| `id`        | int    | Menu identifier                                  |
+| `text_menu` | string | Markdown text                                    |
+| `predefined` | bool  | Whether this menu appears in `GET /menus`        |
+| `is_editable` | bool | Whether no slot currently references this menu   |
+
+`is_editable` is computed for each response and is not stored. It is `false` as long as any slot references the menu, including a past slot.
 
 #### `Slot` object
 
@@ -1514,6 +1574,52 @@ An unknown email is not an error: the answer is the same `201`.
 | `422` | Automatic                     | A field is missing, `number` or `capacity` is `0` or less, or `location` is empty |
 | `409` | `Table number already exists` | Another table already has that `number`                                      |
 
+#### `GET /menus` errors
+
+| Code  | Message                    | When                                        |
+|-------|----------------------------|---------------------------------------------|
+| `401` | `Not authenticated`        | No cookie or token in the request           |
+| `401` | `Invalid or expired token` | The cookie or token is not valid            |
+| `403` | `Not enough permissions`   | The user is not an `Employee` or a `Warden` |
+
+#### `GET /menus/{id}` errors
+
+| Code  | Message          | When                   |
+|-------|------------------|------------------------|
+| `422` | Automatic        | `id` is not an integer |
+| `404` | `Menu not found` | No menu with that id   |
+
+#### `POST /menus` errors
+
+| Code  | Message                    | When                                        |
+|-------|----------------------------|---------------------------------------------|
+| `401` | `Not authenticated`        | No cookie or token in the request           |
+| `401` | `Invalid or expired token` | The cookie or token is not valid            |
+| `403` | `Not enough permissions`   | The user is not an `Employee` or a `Warden` |
+| `422` | Automatic                  | `text_menu` is missing, blank, or longer than 2,000 characters |
+
+#### `PATCH /menus/{id}` errors
+
+| Code  | Message                                   | When                                        |
+|-------|-------------------------------------------|---------------------------------------------|
+| `401` | `Not authenticated`                       | No cookie or token in the request           |
+| `401` | `Invalid or expired token`                | The cookie or token is not valid            |
+| `403` | `Not enough permissions`                  | The user is not an `Employee` or a `Warden` |
+| `422` | Automatic                                 | `id` is not an integer, or the patch is empty or contains invalid fields |
+| `404` | `Menu not found`                          | No menu with that id                        |
+| `409` | `Menu is assigned to one or more slots`   | At least one slot refers to the menu        |
+
+#### `DELETE /menus/{id}` errors
+
+| Code  | Message                                   | When                                        |
+|-------|-------------------------------------------|---------------------------------------------|
+| `401` | `Not authenticated`                       | No cookie or token in the request           |
+| `401` | `Invalid or expired token`                | The cookie or token is not valid            |
+| `403` | `Not enough permissions`                  | The user is not an `Employee` or a `Warden` |
+| `422` | Automatic                                 | `id` is not an integer                      |
+| `404` | `Menu not found`                          | No menu with that id                        |
+| `409` | `Menu is assigned to one or more slots`   | At least one slot refers to the menu        |
+
 #### `GET /slots` errors
 
 | Code  | Message                               | When                                        |
@@ -1579,6 +1685,17 @@ An unknown email is not an error: the answer is the same `201`.
 | `404` | `Slot not found`                                   | No slot with that id                                               |
 | `400` | `Cannot change the menu of a started or past slot` | The slot has started or is in the past                             |
 | `404` | `Menu not found`                                   | `source_menu_id` does not identify an existing menu                |
+
+#### `DELETE /slots/{id}/menu` errors
+
+| Code  | Message                                            | When                                        |
+|-------|----------------------------------------------------|---------------------------------------------|
+| `401` | `Not authenticated`                                | No cookie or token in the request           |
+| `401` | `Invalid or expired token`                         | The cookie or token is not valid            |
+| `403` | `Not enough permissions`                           | The user is not an `Employee` or a `Warden` |
+| `422` | Automatic                                          | `id` is not an integer                      |
+| `404` | `Slot not found`                                   | No slot with that id                        |
+| `400` | `Cannot change the menu of a started or past slot` | The slot has started or is in the past      |
 
 [Back to top](#mountain-hut)
 

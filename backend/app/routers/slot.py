@@ -9,10 +9,10 @@ from app.database import SessionDep
 from app.models import (
     CopySlotRequest,
     CurrentUser,
-    MenuUpdate,
     PublicMenu,
     Roles,
     Slot,
+    SlotMenuUpdate,
     SlotAvailability,
     SlotCreate,
     SlotDetail,
@@ -23,7 +23,12 @@ from app.models import (
 )
 
 from app.services.user import EmployeeOrWarden
-from app.services.menu import get_future_slot, remove_slot_menu, replace_slot_menu
+from app.services.menu import (
+    get_future_slot,
+    public_menu,
+    remove_slot_menu,
+    replace_slot_menu,
+)
 from app.services.slot import HUT_TIMEZONE, hut_time as _hut_time, slot_start as _slot_start
 
 router = APIRouter(prefix="/slot", tags=["slot"])
@@ -195,12 +200,15 @@ def copy_slot_tables(
 @management_router.put("/{id}/menu", response_model=PublicMenu, status_code=status.HTTP_200_OK)
 def update_slot_menu(
     id: int,
-    data: MenuUpdate,
+    data: SlotMenuUpdate,
     session: SessionDep,
     user: EmployeeOrWarden,
 ):
     slot = get_future_slot(session, id)
-    return replace_slot_menu(session, slot, data.source_menu_id, data.text_menu)
+    menu = replace_slot_menu(
+        session, slot, data.source_menu_id, data.text_menu, data.predefined
+    )
+    return public_menu(session, menu)
 
 
 @management_router.delete("/{id}/menu", status_code=status.HTTP_204_NO_CONTENT)

@@ -1,9 +1,14 @@
-from fastapi import APIRouter, HTTPException, status, Response
+from fastapi import APIRouter, HTTPException, Response, status
 from sqlmodel import select
 
 from app.database import SessionDep
-from app.models import Menu, MenuCreate, PublicMenu, Slot
-from app.services.menu import get_future_slot
+from app.models import Menu, MenuCreate, MenuPatch, PublicMenu
+from app.services.menu import (
+    delete_unassigned_menu,
+    public_menu,
+    public_menus,
+    update_unassigned_menu,
+)
 from app.services.user import EmployeeOrWarden
 
 router = APIRouter(prefix="/menus", tags=["menu"])
@@ -12,9 +17,10 @@ router = APIRouter(prefix="/menus", tags=["menu"])
 @router.get("", response_model=list[PublicMenu], status_code=200)
 def get_predefined_menus(session: SessionDep, user: EmployeeOrWarden):
     # only the ready-made menus, newest first
-    return session.exec(
+    menus = session.exec(
         select(Menu).where(Menu.predefined).order_by(Menu.created_at.desc())
     ).all()
+    return public_menus(session, menus)
 
 
 @router.get("/{id}", response_model=PublicMenu, status_code=200)
@@ -23,31 +29,30 @@ def get_menu(id: int, session: SessionDep):
     menu = session.get(Menu, id)
     if not menu:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Menu not found")
-    return menu
+    return public_menu(session, menu)
 
 
 @router.post("", response_model=PublicMenu, status_code=status.HTTP_201_CREATED)
-def create_menu(data: MenuCreate, response: Response, session: SessionDep, user: EmployeeOrWarden):
-    slot = get_future_slot(session, data.slot_id)
-    if slot.menu_id is not None:
-        # replacing a menu is the update route's job: no orphan menus here
-        raise HTTPException(status.HTTP_409_CONFLICT, "The slot already has a menu")
-
-    # a predefined menu picked without changes: link it, don't store a copy
-    menu = session.exec(
-        select(Menu).where(Menu.predefined, Menu.text_menu == data.text_menu)
-    ).first()
-
-    if menu:
-        response.status_code = status.HTTP_200_OK   # nothing new was created
-    else:
-        # new or modified menu: always a new row, the predefined ones are never changed
-        menu = Menu(text_menu=data.text_menu, predefined=data.predefined)
-        session.add(menu)
-        session.flush()   # gives menu.id before the commit
-
-    slot.menu_id = menu.id
-    session.add(slot)
+def create_menu(data: MenuCreate, session: SessionDep, user: EmployeeOrWarden):
+    menu = Menu(text_menu=data.text_menu, predefined=data.predefined)
+    session.add(menu)
     session.commit()
     session.refresh(menu)
-    return menu
+    return public_menu(session, menu)
+
+
+@router.patch("/{id}", response_model=PublicMenu, status_code=status.HTTP_200_OK)
+def patch_menu(
+    id: int,
+    data: MenuPatch,
+    session: SessionDep,
+    user: EmployeeOrWarden,
+):
+    menu = update_unassigned_menu(session, id, data)
+    return public_menu(session, menu)
+
+
+@router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_menu(id: int, session: SessionDep, user: EmployeeOrWarden):
+    delete_unassigned_menu(session, id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

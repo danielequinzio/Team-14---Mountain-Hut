@@ -67,7 +67,7 @@ TABLES = [
 ]
 
 MENUS = [
-    # predefined menus the warden can pick for a slot
+    # predefined menus the staff can pick for a slot
     "Polenta concia, braised beef with red wine, apple strudel",
     "Barley soup, canederli with melted butter and sage, panna cotta with berries",
     "Pizzoccheri, mixed grilled vegetables, buckwheat cake",  # vegetarian

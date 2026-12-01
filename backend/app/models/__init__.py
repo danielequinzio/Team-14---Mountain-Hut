@@ -10,7 +10,7 @@ from app.models.booking import (
     TableSeats,
 )
 from app.models.booking_requirement import BookingRequirement, BookingRequirementCreate
-from app.models.menu import Menu, MenuCreate, MenuUpdate, PublicMenu
+from app.models.menu import Menu, MenuCreate, MenuPatch, PublicMenu, SlotMenuUpdate
 from app.models.slot import Slot, SlotAvailability, SlotCreate, SlotDetail, SlotTable, SlotTableInfo
 from app.models.table import CopySlotRequest, SlotTablesAdd, Table, TableCreate
 from app.models.user import CurrentUser, ResetData, Roles, User, UserPublic, pwd_reset, UserBookingCreation, Guest
@@ -28,8 +28,9 @@ __all__ = [
     "LoginRequest",
     "Menu",
     "MenuCreate",
-    "MenuUpdate",
+    "MenuPatch",
     "PublicMenu",
+    "SlotMenuUpdate",
     "RegisterRequest",
     "ResetData",
     "ResetPasswordRequest",
