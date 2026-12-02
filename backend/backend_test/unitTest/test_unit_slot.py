@@ -30,6 +30,7 @@ def test_get_slots_aggregates_available_seats_and_filters_closed_slots():
     assert result[0].available_seats == 3
     assert result[0].date == future.date()
     assert result[0].time == future.time()
+    assert result[0].menu_id == -1
 
 
 def test_get_slots_handles_naive_datetimes():
@@ -43,6 +44,17 @@ def test_get_slots_handles_naive_datetimes():
     assert len(result) == 1
     assert result[0].id == 4
     assert result[0].date == future.date()
+
+
+def test_get_slots_returns_assigned_menu_id():
+    future = datetime.now(HUT_TIMEZONE) + timedelta(hours=4)
+    slot = Slot(id=4, start_time=future, end_time=future, created_by=1, menu_id=17)
+    rows = [(slot, 4, 0)]
+    session = SimpleNamespace(exec=lambda query: SimpleNamespace(all=lambda: rows))
+
+    result = get_slots(session)
+
+    assert result[0].menu_id == 17
 
 
 def test_get_slots_ignores_rows_without_slot_id():

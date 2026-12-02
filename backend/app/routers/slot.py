@@ -17,6 +17,7 @@ from app.models import (
     SlotAvailability,
     SlotCreate,
     SlotDetail,
+    SlotListItem,
     SlotTable,
     SlotTableInfo,
     SlotTablesAdd,
@@ -58,6 +59,7 @@ def get_slots(session: SessionDep):
             date=_slot_start(slot).date(),
             time=_slot_start(slot).time(),
             available_seats=available_seats,
+            menu_id=slot.menu_id if slot.menu_id is not None else -1,
         )
         for slot, available_seats in slots.values()
         if available_seats > 0
@@ -102,7 +104,7 @@ def get_slot_info(id: int, session: SessionDep):
 
 
 
-@management_router.get("", response_model=list[Slot], status_code=200)
+@management_router.get("", response_model=list[SlotListItem], status_code=200)
 def list_configured_slots(
     session: SessionDep,
     user: EmployeeOrWarden,
@@ -115,7 +117,14 @@ def list_configured_slots(
 
     slots = session.exec(select(Slot).order_by(Slot.start_time)).all()
     return [
-        slot for slot in slots
+        SlotListItem(
+            id=slot.id,
+            start_time=slot.start_time,
+            end_time=slot.end_time,
+            created_by=slot.created_by,
+            menu_id=slot.menu_id if slot.menu_id is not None else -1,
+        )
+        for slot in slots
         if (date is None or _slot_start(slot).date() == date)
         and (from_date is None or _slot_start(slot).date() >= from_date)
         and (to_date is None or _slot_start(slot).date() <= to_date)
