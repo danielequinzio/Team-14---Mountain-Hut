@@ -6,6 +6,7 @@ from sqlmodel import Session, select
 
 from app.models import Booking, CopyWeekScheduleRequest, Slot, SlotTable
 
+
 HUT_TIMEZONE = ZoneInfo("Europe/Rome")
 
 
@@ -145,3 +146,7 @@ def copy_week_schedule(
         ]
     )
     return copies
+
+
+def slot_end(slot: Slot) -> datetime:
+    return hut_time(slot.end_time)

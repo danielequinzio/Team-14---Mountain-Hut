@@ -2,7 +2,7 @@ from datetime import date, datetime, timedelta
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlmodel import select
 
 from app.database import SessionDep, booking_transaction
@@ -10,11 +10,15 @@ from app.models import (
     CurrentUser,
     CopySlotRequest,
     CopyWeekScheduleRequest,
+    Menu,
+    PublicMenu,
     Roles,
     Slot,
+    SlotMenuUpdate,
     SlotAvailability,
     SlotCreate,
     SlotDetail,
+    SlotListItem,
     SlotTable,
     SlotTableInfo,
     SlotTablesAdd,
@@ -28,6 +32,12 @@ from app.services.slot import (
     slot_start,
 )
 from app.services.user import EmployeeOrWarden
+from app.services.menu import (
+    get_future_slot,
+    public_menu,
+    remove_slot_menu,
+    replace_slot_menu,
+)
 
 router = APIRouter(prefix="/slot", tags=["slot"])
 management_router = APIRouter(prefix="/slots", tags=["slot management"])
@@ -55,6 +65,7 @@ def get_slots(session: SessionDep):
             date=slot_start(slot).date(),
             time=slot_start(slot).time(),
             available_seats=available_seats,
+            menu_id=slot.menu_id if slot.menu_id is not None else -1,
         )
         for slot, available_seats in slots.values()
         if available_seats > 0
@@ -84,18 +95,22 @@ def get_slot_info(id: int, session: SessionDep):
             )
         )
 
+    menu = session.get(Menu, slot.menu_id) if slot.menu_id is not None else None
+
     return SlotDetail(
             id=slot.id,
             tables=tables,
             start_time=slot.start_time,
             end_time=slot.end_time,
-            created_by = slot.created_by
+            created_by = slot.created_by,
+            menu_id=slot.menu_id,
+            text_menu=menu.text_menu if menu else None,
         )
 
 
 
 
-@management_router.get("", response_model=list[Slot], status_code=200)
+@management_router.get("", response_model=list[SlotListItem], status_code=200)
 def list_configured_slots(
     session: SessionDep,
     user: EmployeeOrWarden,
@@ -108,7 +123,14 @@ def list_configured_slots(
 
     slots = session.exec(select(Slot).order_by(Slot.start_time)).all()
     return [
-        slot for slot in slots
+        SlotListItem(
+            id=slot.id,
+            start_time=slot.start_time,
+            end_time=slot.end_time,
+            created_by=slot.created_by,
+            menu_id=slot.menu_id if slot.menu_id is not None else -1,
+        )
+        for slot in slots
         if (date is None or slot_start(slot).date() == date)
         and (from_date is None or slot_start(slot).date() >= from_date)
         and (to_date is None or slot_start(slot).date() <= to_date)
@@ -223,6 +245,36 @@ def copy_slot_tables(
     existing = set(session.exec(select(SlotTable.table_id).where(SlotTable.slot_id == target.id)).all())
     if existing.intersection({row.table_id for row in source_tables}):
         raise HTTPException(status.HTTP_409_CONFLICT, "A table is already assigned to the target slot")
+    if source.menu_id is not None:
+        get_future_slot(session, target.id)  # like the other menu routes: 400 if the target has started
     session.add_all([SlotTable(slot_id=target.id, table_id=row.table_id) for row in source_tables])
+    if source.menu_id is not None:  # a source without a menu leaves the target's one as it is
+        target.menu_id = source.menu_id
+        session.add(target)
     session.commit()
     return get_slot_info(target.id, session)
+
+
+@management_router.put("/{id}/menu", response_model=PublicMenu, status_code=status.HTTP_200_OK)
+def update_slot_menu(
+    id: int,
+    data: SlotMenuUpdate,
+    session: SessionDep,
+    user: EmployeeOrWarden,
+):
+    slot = get_future_slot(session, id)
+    menu = replace_slot_menu(
+        session, slot, data.source_menu_id, data.text_menu, data.predefined
+    )
+    return public_menu(session, menu)
+
+
+@management_router.delete("/{id}/menu", status_code=status.HTTP_204_NO_CONTENT)
+def delete_slot_menu(
+    id: int,
+    session: SessionDep,
+    user: EmployeeOrWarden,
+):
+    slot = get_future_slot(session, id)
+    remove_slot_menu(session, slot)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -14,6 +14,7 @@ class Slot(SQLModel, table=True):
     start_time: datetime
     end_time: datetime
     created_by: int = Field(foreign_key="user.id")  # the user who defined the slot
+    menu_id: int | None = Field(default=None, foreign_key="menu.id")  # the menu served in the slot, if set
 
 
 class SlotCreate(SQLModel):
@@ -60,6 +61,15 @@ class SlotAvailability(SQLModel):
     date: date
     time: time
     available_seats: int
+    menu_id: int
+
+
+class SlotListItem(SQLModel):
+    id: int
+    start_time: datetime
+    end_time: datetime
+    created_by: int
+    menu_id: int
 
 
 class SlotDetail(SQLModel):
@@ -68,4 +78,6 @@ class SlotDetail(SQLModel):
     start_time: datetime
     end_time: datetime
     created_by: int
+    menu_id: int | None = None
+    text_menu: str | None = None  # the description of the menu, None if the slot has no menu
     tables: list[SlotTableInfo]
