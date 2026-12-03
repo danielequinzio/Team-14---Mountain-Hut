@@ -155,3 +155,9 @@ class HikePublic(SQLModel):
     arrived: bool
     suggested: bool
     points: list[PointPublic]
+
+
+class ActiveHikePublic(HikePublic):
+    hiker_username: str
+    hiker_name: str
+    hiker_surname: str

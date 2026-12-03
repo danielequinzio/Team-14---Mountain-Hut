@@ -6,6 +6,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.models import (
+    ActiveHikePublic,
     Hike,
     HikeCopy,
     HikeCreate,
@@ -19,6 +20,7 @@ from app.routers.hike import (
     create_hike,
     create_popular_hike,
     get_my_hikes,
+    get_active_hikes,
     get_popular_hikes,
 )
 
@@ -235,6 +237,35 @@ def test_get_my_hikes_filters_through_the_hiker_id():
     assert len(result) == 1
     assert result[0].hiker_id == 7
     assert [point.name for point in result[0].points] == ["Lake"]
+
+
+def test_get_active_hikes_includes_hiker_details_and_ordered_points():
+    active = Hike(
+        id=11,
+        hiker_id=7,
+        name="My Trail",
+        destination_name="Lake",
+        description="via the lake",
+        start_time=datetime(2030, 1, 1, 8, 0, tzinfo=HUT_TIMEZONE),
+        expected_arrival=datetime(2030, 1, 1, 12, 0, tzinfo=HUT_TIMEZONE),
+    )
+    hiker = SimpleNamespace(username="anna.rossi", name="Anna", surname="Rossi")
+    session = FakeSession([
+        ExecResult(all=[(active, hiker)]),
+        ExecResult(all=[
+            (11, Point(id=8, name="Viso Mozzo", predefined=False)),
+            (11, Point(id=9, name="Lago", predefined=True)),
+        ]),
+    ])
+
+    result = get_active_hikes(session, SimpleNamespace(id=1))
+
+    assert len(result) == 1
+    assert isinstance(result[0], ActiveHikePublic)
+    assert result[0].hiker_username == "anna.rossi"
+    assert (result[0].hiker_name, result[0].hiker_surname) == ("Anna", "Rossi")
+    assert result[0].description == "via the lake"
+    assert [point.name for point in result[0].points] == ["Viso Mozzo", "Lago"]
 
 
 def test_copy_popular_hike_rejects_unknown_or_non_suggested_hike():
