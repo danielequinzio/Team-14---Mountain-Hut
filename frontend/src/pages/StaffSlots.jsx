@@ -161,6 +161,9 @@ export default function StaffSlots() {
             <Link to="/staff/reserve" className="au-btn au-btn--ghost">
               Reserve for hiker
             </Link>
+            <Link to="/staff/repeat-schedule" className="au-btn au-btn--ghost">
+              Repeat schedule
+            </Link>
             <Link to="/staff/define-slot" className="au-btn au-btn--primary">
               Define slot
             </Link>
