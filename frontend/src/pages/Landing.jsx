@@ -114,6 +114,14 @@ export default function Landing() {
               )}
               {!loading && isHiker(user) && (
                 <Link
+                  to="/register-hike"
+                  className="lp-btn lp-btn--primary lp-btn--large"
+                >
+                  Register a hike
+                </Link>
+              )}
+              {!loading && isHiker(user) && (
+                <Link
                   to="/my-bookings"
                   className="lp-btn lp-btn--ghost lp-btn--large"
                 >
