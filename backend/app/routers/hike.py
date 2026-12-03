@@ -3,6 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import col, func, select
 
+from datetime import datetime, timezone
+
 from app.database import SessionDep, transaction
 from app.models import (
     CurrentUser,
@@ -33,12 +35,36 @@ def _load_points(session: SessionDep, point_ids: list[int]) -> list[Point]:
     return [found[point_id] for point_id in point_ids]
 
 
+def _check_hike_times(session: SessionDep, hiker_id: int, start_time: datetime,
+                      expected_arrival: datetime) -> None:
+    # the hike must be registered before it begins (there is no other deadline)
+    if start_time <= datetime.now(timezone.utc):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            "The hike must be registered before its departure")
+
+    # a hiker cannot have two overlapping hikes: the latest one is rejected.
+    # hikes already ended (arrived) and suggested hikes (no hiker, no times) don't count
+    overlapping = session.exec(
+        select(Hike).where(
+            Hike.hiker_id == hiker_id,
+            Hike.suggested == False,    # noqa: E712
+            Hike.arrived == False,      # noqa: E712
+            col(Hike.start_time) < expected_arrival,
+            col(Hike.expected_arrival) > start_time,
+        )
+    ).first()
+    if overlapping:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The hike overlaps with another hike of yours")
+    
+
 @router.post("", response_model=HikePublic, status_code=status.HTTP_201_CREATED)
 def create_hike(
     data: HikeCreate,
     session: SessionDep,
     user: Annotated[CurrentUser, Depends(require_role(Roles.HIKER))],
 ):
+     # checked first: nothing is loaded or written for a hike that can't be registered
+    _check_hike_times(session, user.id, data.start_time, data.expected_arrival)
     point_ids = data.point_ids or []
     # copied now: the commit below expires the loaded Point objects
     points_out = [PointPublic.model_validate(point) for point in _load_points(session, point_ids)]
@@ -149,6 +175,8 @@ def copy_popular_hike(
     popular = session.get(Hike, data.hike_id)
     if popular is None or not popular.suggested:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Popular hike not found")
+
+    _check_hike_times(session, user.id, data.start_time, data.expected_arrival)
 
     # copied now: the commit below expires the loaded objects
     name, destination_name, description = popular.name, popular.destination_name, popular.description

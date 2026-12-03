@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
@@ -14,6 +14,7 @@ from app.models import (
     PopularHikeCreate,
 )
 from app.routers.hike import (
+    _check_hike_times,
     copy_popular_hike,
     create_hike,
     create_popular_hike,
@@ -92,12 +93,53 @@ def test_load_points_reports_missing_ids():
     assert exc.value.detail == "Points not found: [99]"
 
 
+def test_hike_times_reject_departure_in_the_past_before_querying():
+    session = FakeSession()
+    start_time = datetime.now(HUT_TIMEZONE) - timedelta(minutes=1)
+
+    with pytest.raises(HTTPException) as exc:
+        _check_hike_times(
+            session,
+            7,
+            start_time,
+            start_time + timedelta(hours=1),
+        )
+
+    assert exc.value.status_code == 422
+    assert exc.value.detail == "The hike must be registered before its departure"
+    assert session.results == []
+
+
+def test_hike_times_reject_an_overlapping_hike():
+    now = datetime.now(HUT_TIMEZONE)
+    existing = Hike(
+        id=11,
+        hiker_id=7,
+        name="Existing",
+        destination_name="Lake",
+        start_time=now + timedelta(hours=1),
+        expected_arrival=now + timedelta(hours=3),
+    )
+    session = FakeSession([ExecResult(first=existing)])
+
+    with pytest.raises(HTTPException) as exc:
+        _check_hike_times(
+            session,
+            7,
+            now + timedelta(hours=2),
+            now + timedelta(hours=4),
+        )
+
+    assert exc.value.status_code == 409
+    assert exc.value.detail == "The hike overlaps with another hike of yours"
+
+
 def test_create_hike_saves_hiker_and_points_in_requested_order():
     points = [
         Point(id=2, name="Second", predefined=True),
         Point(id=1, name="First", predefined=True),
     ]
-    session = FakeSession([ExecResult(all=points)])
+    session = FakeSession([ExecResult(first=None), ExecResult(all=points)])
 
     result = create_hike(hike_create([2, 1]), session, SimpleNamespace(id=7))
 
@@ -111,7 +153,7 @@ def test_create_hike_saves_hiker_and_points_in_requested_order():
 
 
 def test_create_hike_accepts_no_points():
-    session = FakeSession()
+    session = FakeSession([ExecResult(first=None)])
 
     result = create_hike(hike_create(None), session, SimpleNamespace(id=7))
 
@@ -219,7 +261,10 @@ def test_copy_popular_hike_creates_hiker_copy_with_same_route():
         suggested=True,
     )
     session = FakeSession(
-        results=[ExecResult(all=[(10, Point(id=8, name="Refuge", predefined=True))])],
+        results=[
+            ExecResult(first=None),
+            ExecResult(all=[(10, Point(id=8, name="Refuge", predefined=True))]),
+        ],
         objects={10: popular},
     )
     data = HikeCopy(

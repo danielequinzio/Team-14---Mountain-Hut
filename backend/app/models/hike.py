@@ -58,7 +58,9 @@ class HikeTimes(SQLModel):
         # the db wants timezone-aware datetimes: a time sent without a timezone is the hut's local time
         if value.tzinfo is None:
             return value.replace(tzinfo=HUT_TIMEZONE)
-        return value
+        # sqlite drops the offset when it saves a datetime: every time is saved in the hut's
+        # local time, so the times of different hikes can be compared (overlap check)
+        return value.astimezone(HUT_TIMEZONE)
 
     @model_validator(mode="after")
     def arrival_after_start(self):
