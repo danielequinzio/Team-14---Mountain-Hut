@@ -122,6 +122,8 @@ export default function Availability() {
     [slotsByDate, date]
   );
 
+  const selectedSlot = slotsOfDate.find((slot) => slot.time === time) ?? null;
+
   const guestCount = Number(guests);
   const guestsValid = /^\d+$/.test(guests.trim()) && guestCount >= 1;
 
@@ -316,6 +318,21 @@ export default function Availability() {
         {date && !slotsLoading && slotsOfDate.length === 0 && !slotsError && (
           <p className="av-note">There are no time slots on {formatDate(date)}. Try another date.</p>
         )}
+        {selectedSlot && (
+          <section className="av-menu" aria-live="polite" aria-labelledby="av-menu-title">
+            <div className="av-menu__heading">
+              <span className="av-menu__eyebrow">For this time slot</span>
+              <h2 id="av-menu-title">Menu</h2>
+              <p>{formatDate(date)} · {formatSlot(selectedSlot)}</p>
+            </div>
+            {selectedSlot.textMenu ? (
+              <div className="av-menu__text">{selectedSlot.textMenu}</div>
+            ) : (
+              <p className="av-menu__empty">No menu has been published for this time slot yet.</p>
+            )}
+          </section>
+        )}
+
         {formError && (
           <p className="av-error" role="alert">
             {formError}

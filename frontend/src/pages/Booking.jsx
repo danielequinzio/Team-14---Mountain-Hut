@@ -57,6 +57,29 @@ function formatTime(dateTime) {
   return time.slice(0, 5);
 }
 
+function getMenuLines(menu) {
+  if (menu == null || menu === "") return [];
+
+  if (Array.isArray(menu)) {
+    return menu.map((item) =>
+      typeof item === "string" ? item : item?.name ?? item?.description ?? JSON.stringify(item)
+    );
+  }
+
+  if (typeof menu === "string") {
+    return menu.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  }
+
+  if (typeof menu === "object") {
+    return Object.entries(menu).map(([label, value]) => {
+      const content = typeof value === "string" ? value : JSON.stringify(value);
+      return `${label}: ${content}`;
+    });
+  }
+
+  return [String(menu)];
+}
+
 export default function Booking() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -503,6 +526,26 @@ export default function Booking() {
                         );
                       })}
                     </div>
+
+                    {selectedSlot && (
+                      <section className="slot-menu" aria-labelledby="slot-menu-title">
+                        <div className="slot-menu-heading">
+                          <span className="step">MENU</span>
+                          <h3 id="slot-menu-title">Menu for this time slot</h3>
+                        </div>
+                        {getMenuLines(selectedSlot.text_menu).length > 0 ? (
+                          <ul className="slot-menu-list">
+                            {getMenuLines(selectedSlot.text_menu).map((line, index) => (
+                              <li key={`${index}-${line}`}>{line}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="slot-menu-empty">
+                            No menu details are available for this time slot.
+                          </p>
+                        )}
+                      </section>
+                    )}
                   </>
               ) : (
                   <div className="empty-state">
