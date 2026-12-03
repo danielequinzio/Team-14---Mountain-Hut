@@ -518,6 +518,29 @@ export async function createEmployeeSlot({ date, start, end, tables, sourceSlotI
 }
 
 // ----------------------------------
+// MENUS
+// ----------------------------------
+
+// The saved (reusable) menus, newest first. Staff only.
+export function getMenus() {
+  return request("/menus");
+}
+
+// Gives a slot its menu: a saved menu (sourceMenuId alone), or a text. A text that
+// differs from the saved menu it started from becomes a separate copy for this slot.
+export function setSlotMenu(slotId, { sourceMenuId = null, textMenu = null, predefined = false }) {
+  const body = { predefined };
+  if (sourceMenuId !== null && sourceMenuId !== undefined) body.source_menu_id = sourceMenuId;
+  if (textMenu !== null && textMenu !== undefined) body.text_menu = textMenu;
+  return request(`/slots/${slotId}/menu`, { method: "PUT", body: JSON.stringify(body) });
+}
+
+// Takes the menu away from a slot that has not started yet.
+export function removeSlotMenu(slotId) {
+  return request(`/slots/${slotId}/menu`, { method: "DELETE" });
+}
+
+// ----------------------------------
 // MY BOOKINGS
 // ----------------------------------
 

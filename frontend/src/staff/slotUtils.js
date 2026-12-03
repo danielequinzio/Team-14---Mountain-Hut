@@ -110,6 +110,7 @@ export function summariseSlot(detail, tablesById) {
     booked,
     free,
     capacity: booked + free,
+    menu: detail.text_menu ?? null,
   };
 }
 

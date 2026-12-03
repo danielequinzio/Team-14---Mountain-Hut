@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import NavBar from "../components/NavBar";
+import MenuText from "../components/MenuText";
 import { getSlot, listSlots, listTables } from "../staff/slotsApi";
 import {
   addDays,
@@ -328,6 +329,13 @@ function SlotCard({ slot }) {
             </ul>
           )}
         </>
+      )}
+
+      {(open || slot.tables.length === 0) && (
+        <div className="me-slot-menu">
+          <h4>Menu</h4>
+          {slot.menu ? <MenuText text={slot.menu} /> : <p className="st-hint">No menu yet.</p>}
+        </div>
       )}
     </li>
   );
