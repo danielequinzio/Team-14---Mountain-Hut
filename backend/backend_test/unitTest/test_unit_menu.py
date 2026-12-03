@@ -6,6 +6,7 @@ from fastapi import HTTPException, Response
 
 from app.models import Menu, MenuCreate, MenuPatch, PublicMenu
 from app.routers import menu as menu_router
+from app.services import menu as menu_service
 
 
 USER = SimpleNamespace(id=5, role="warden")
@@ -162,3 +163,20 @@ def test_delete_menu_propagates_conflict_from_service(monkeypatch):
         menu_router.delete_menu(3, FakeSession(), USER)
 
     assert exc.value.status_code == 409
+
+
+@pytest.mark.parametrize("make", [
+    lambda m: menu_service.public_menu(None, m),
+    lambda m: menu_service._public_menu(m, is_editable=True),
+])
+def test_public_menu_rejects_unsaved_menu(make):
+    with pytest.raises(ValueError, match="unsaved menu"):
+        make(Menu(text_menu="Soup"))
+
+
+def test_replace_slot_menu_requires_source_or_text():
+    with pytest.raises(HTTPException) as exc:
+        menu_service.replace_slot_menu(None, None, None, None, False)
+
+    assert exc.value.status_code == 422
+    assert exc.value.detail == "source_menu_id or text_menu is required"

@@ -71,7 +71,7 @@ def replace_slot_menu(
             return source_menu
     if text_menu is None:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             "source_menu_id or text_menu is required",
         )
 

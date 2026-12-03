@@ -127,6 +127,8 @@ def add_slot(session, warden):
     ("post", URL),
     ("post", f"{URL}/1/tables"),
     ("post", f"{URL}/1/copy"),
+    ("put", f"{URL}/1/menu"),
+    ("delete", f"{URL}/1/menu"),
 ])
 def test_anonymous_user_is_rejected(client, method, path):
     assert getattr(client, method)(path).status_code == 401
@@ -568,3 +570,154 @@ def test_copy_invalid_target_id(as_warden_client, add_slot, target):
     source = add_slot(at(DAY, 12))
 
     assert as_warden_client.post(f"{URL}/{source}/copy", json={"target_slot_id": target}).status_code == 422
+
+
+# ---------- Tests: PUT /slots/{id}/menu ----------
+
+def test_set_menu_from_text(as_warden_client, session, add_slot):
+    slot_id = add_slot(at(DAY, 12))
+
+    response = as_warden_client.put(f"{URL}/{slot_id}/menu",
+                                    json={"text_menu": "Barley soup", "predefined": True})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["text_menu"] == "Barley soup"
+    assert body["predefined"] is True
+    assert body["is_editable"] is False     # now assigned to a slot
+    assert slot_menu_id(session, slot_id) == body["id"]
+
+
+def test_set_menu_from_source(as_warden_client, session, add_slot):
+    menu = add_menu(session, "Barley soup")
+    slot_id = add_slot(at(DAY, 12))
+
+    # an explicit null text_menu is the same as leaving it out
+    response = as_warden_client.put(f"{URL}/{slot_id}/menu",
+                                    json={"source_menu_id": menu, "text_menu": None})
+
+    assert response.status_code == 200
+    assert response.json()["id"] == menu
+    assert slot_menu_id(session, slot_id) == menu
+    assert len(session.exec(select(Menu)).all()) == 1      # reused, not copied
+
+
+def test_set_same_source_menu_again(as_warden_client, session, add_slot):
+    # a text equal to the source one still reuses the source menu
+    menu = add_menu(session, "Barley soup")
+    slot_id = add_slot(at(DAY, 12), menu_id=menu)
+
+    response = as_warden_client.put(f"{URL}/{slot_id}/menu",
+                                    json={"source_menu_id": menu, "text_menu": "Barley soup"})
+
+    assert response.status_code == 200
+    assert response.json()["id"] == menu
+    assert slot_menu_id(session, slot_id) == menu
+    assert len(session.exec(select(Menu)).all()) == 1
+
+
+def test_set_source_menu_with_changed_text(as_warden_client, session, add_slot):
+    source = add_menu(session, "Barley soup")
+    slot_id = add_slot(at(DAY, 12))
+
+    response = as_warden_client.put(f"{URL}/{slot_id}/menu",
+                                    json={"source_menu_id": source, "text_menu": "Barley soup, strudel"})
+
+    assert response.status_code == 200
+    new = response.json()["id"]
+    assert new != source
+    assert slot_menu_id(session, slot_id) == new
+    assert session.get(Menu, source).text_menu == "Barley soup"    # the source is unchanged
+
+
+def test_set_same_text_keeps_current_menu(as_warden_client, session, add_slot):
+    menu = add_menu(session, "Barley soup")
+    slot_id = add_slot(at(DAY, 12), menu_id=menu)
+
+    response = as_warden_client.put(f"{URL}/{slot_id}/menu", json={"text_menu": "Barley soup"})
+
+    assert response.status_code == 200
+    assert response.json()["id"] == menu
+    assert len(session.exec(select(Menu)).all()) == 1
+
+
+def test_set_new_text_replaces_current_menu(as_warden_client, session, add_slot):
+    old = add_menu(session, "Polenta")
+    slot_id = add_slot(at(DAY, 12), menu_id=old)
+
+    response = as_warden_client.put(f"{URL}/{slot_id}/menu", json={"text_menu": "Barley soup"})
+
+    assert response.status_code == 200
+    assert response.json()["id"] != old
+    assert slot_menu_id(session, slot_id) == response.json()["id"]
+    assert session.get(Menu, old).text_menu == "Polenta"    # the old menu is not deleted
+
+
+def test_set_menu_unknown_source(as_warden_client, session, add_slot):
+    slot_id = add_slot(at(DAY, 12))
+
+    response = as_warden_client.put(f"{URL}/{slot_id}/menu", json={"source_menu_id": 999})
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Menu not found"}
+    assert slot_menu_id(session, slot_id) is None
+
+
+@pytest.mark.parametrize("payload", [
+    {},
+    {"predefined": True},
+    {"text_menu": "   "},
+    {"text_menu": "x" * 2001},
+    {"source_menu_id": 0},
+])
+def test_set_menu_invalid_body(as_warden_client, session, add_slot, payload):
+    slot_id = add_slot(at(DAY, 12))
+
+    assert as_warden_client.put(f"{URL}/{slot_id}/menu", json=payload).status_code == 422
+    assert slot_menu_id(session, slot_id) is None
+
+
+# ---------- Tests: DELETE /slots/{id}/menu ----------
+
+def test_remove_menu(as_warden_client, session, add_slot):
+    menu = add_menu(session, "Barley soup")
+    slot_id = add_slot(at(DAY, 12), menu_id=menu)
+
+    response = as_warden_client.delete(f"{URL}/{slot_id}/menu")
+
+    assert response.status_code == 204
+    assert slot_menu_id(session, slot_id) is None
+    assert session.get(Menu, menu) is not None      # only the association is removed
+
+
+def test_remove_menu_from_slot_without_menu(as_warden_client, session, add_slot):
+    slot_id = add_slot(at(DAY, 12))
+
+    response = as_warden_client.delete(f"{URL}/{slot_id}/menu")
+
+    assert response.status_code == 204
+    assert slot_menu_id(session, slot_id) is None
+
+
+# ---------- Tests: slot errors of the menu routes ----------
+
+@pytest.mark.parametrize("method", ["put", "delete"])
+def test_slot_menu_slot_not_found(as_warden_client, method):
+    response = as_warden_client.request(method.upper(), f"{URL}/999/menu",
+                                        json={"text_menu": "Barley soup"} if method == "put" else None)
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Slot not found"}
+
+
+@pytest.mark.parametrize("method", ["put", "delete"])
+def test_slot_menu_started_slot(as_warden_client, session, add_slot, method):
+    menu = add_menu(session, "Polenta")
+    slot_id = add_slot(at(PAST_DAY, 12), menu_id=menu)
+
+    response = as_warden_client.request(method.upper(), f"{URL}/{slot_id}/menu",
+                                        json={"text_menu": "Barley soup"} if method == "put" else None)
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Cannot change the menu of a started or past slot"}
+    assert slot_menu_id(session, slot_id) == menu
