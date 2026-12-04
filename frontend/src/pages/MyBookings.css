@@ -413,3 +413,133 @@
 .my-booking-card {
   align-items: flex-start;
 }
+
+/* Additional styles for the Reserved tables / Registered hikes switcher. */
+.account-view-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 28px 0 24px;
+  border-bottom: 1px solid var(--border, #3b4858);
+}
+.account-view-tab {
+  appearance: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--muted, #aeb9c8);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px 12px;
+  margin-bottom: -1px;
+  font: inherit;
+  font-weight: 700;
+  transition: color .18s ease, border-color .18s ease, background .18s ease;
+}
+.account-view-tab:hover { color: var(--text, #eef2f7); }
+.account-view-tab.is-active {
+  color: var(--text, #eef2f7);
+  border-bottom-color: var(--gold, #e8b85f);
+}
+.account-view-tab span {
+  min-width: 22px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(232, 184, 95, .13);
+  color: var(--gold, #e8b85f);
+  font-size: .78rem;
+  text-align: center;
+}
+.registered-hike-card { display: block; }
+.registered-hike-main { width: 100%; }
+.registered-hike-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+.registered-hike-heading h3 { margin: 4px 0 0; font-size: 1.2rem; }
+.registered-hike-status {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 6px 11px;
+  font-size: .78rem;
+  font-weight: 700;
+}
+.registered-hike-status.is-planned { color: #e8bd70; background: rgba(232, 184, 95, .12); }
+.registered-hike-status.is-arrived { color: #8bd2ae; background: rgba(90, 180, 130, .13); }
+.registered-hike-destination { margin: 0 0 8px; color: var(--muted, #aeb9c8); }
+.registered-hike-destination strong { color: var(--text, #eef2f7); margin-left: 5px; }
+.registered-hike-route { margin: 0 0 18px; color: var(--muted, #aeb9c8); line-height: 1.55; }
+.registered-hike-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 18px;
+}
+.registered-hike-times > div { display: grid; gap: 6px; }
+.registered-hike-times strong { color: var(--text, #eef2f7); }
+.registered-hike-points { margin-top: 18px; }
+.registered-hike-points > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+.registered-hike-points > div span {
+  border: 1px solid var(--border, #3b4858);
+  background: rgba(255,255,255,.025);
+  color: var(--text, #eef2f7);
+  border-radius: 999px;
+  padding: 6px 11px;
+  font-size: .86rem;
+}
+.registered-hike-add { margin-top: 18px; display: flex; justify-content: flex-end; }
+.hike-registration-success { margin-bottom: 18px; }
+@media (max-width: 640px) {
+  .account-view-tabs { gap: 0; }
+  .account-view-tab { flex: 1; justify-content: center; padding-inline: 8px; font-size: .9rem; }
+  .registered-hike-heading { flex-direction: column; }
+  .registered-hike-times { grid-template-columns: 1fr; gap: 14px; }
+}
+
+
+
+/* MH-22 — safe arrival and Travel Log */
+.registered-hike-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.registered-hike-complete-button {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.registered-hike-complete-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.registered-hike-status.is-cancelled {
+  color: #f0b2a9;
+  background: rgba(192, 91, 77, 0.14);
+  border: 1px solid rgba(192, 91, 77, 0.32);
+}
+
+.registered-hike-status.is-arrived {
+  color: #9bd6b4;
+  background: rgba(65, 145, 103, 0.14);
+  border: 1px solid rgba(65, 145, 103, 0.32);
+}
+
+@media (max-width: 640px) {
+  .registered-hike-actions {
+    justify-content: stretch;
+  }
+
+  .registered-hike-complete-button {
+    width: 100%;
+    text-align: center;
+  }
+}

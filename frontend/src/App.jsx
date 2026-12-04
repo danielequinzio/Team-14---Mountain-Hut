@@ -18,6 +18,7 @@ import ReserveForHiker from "./pages/ReserveForHiker";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import CancelBooking from "./pages/CancelBooking";
+import RegisterHike from "./pages/RegisterHike";
 
 export default function App() {
   return (
@@ -51,6 +52,28 @@ export default function App() {
           <RequireRole roles={[ROLES.HIKER]}>
             <ChangeBooking />
           </RequireRole>
+        }
+      />
+      <Route
+        path="/cancel-booking/:bookingId"
+        element={
+          <RequireRole roles={[ROLES.HIKER]}>
+            <CancelBooking />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/register-hike"
+        element={
+          <RequireRole roles={[ROLES.HIKER]}>
+            <RegisterHike />
+          </RequireRole>
+        }
+      />
+      <Route 
+        path="/my-hikes" 
+        element={
+          <Navigate to="/my-bookings?view=hikes" replace />
         }
       />
       <Route
@@ -90,14 +113,6 @@ export default function App() {
         element={
           <RequireRole roles={STAFF_ROLES}>
             <ReserveForHiker />
-          </RequireRole>
-        }
-      />
-      <Route
-        path="/cancel-booking/:bookingId"
-        element={
-          <RequireRole roles={[ROLES.HIKER]}>
-            <CancelBooking />
           </RequireRole>
         }
       />
