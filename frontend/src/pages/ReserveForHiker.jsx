@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import NavBar from "../components/NavBar";
 import { bookForHiker, deleteGuest, getAvailability, searchHikers } from "../api";
@@ -8,6 +8,15 @@ import "./ReserveForHiker.css";
 // Step 1: who (search by name, email or phone as you type, or arrive from
 // "Create hiker" with the profile).
 // Step 2: when, how many, requirements. Step 3: review and confirm.
+//
+// A requirement has the number of people it covers and what they need. The backend
+// only stores "allergies" and "description", so the number travels at the start of the
+// description ("2 people — vegetarian"), exactly like the hiker's own booking page.
+function requirementText({ people, description }) {
+  const count = Number(people);
+  return `${count} ${count === 1 ? "person" : "people"} — ${description.trim()}`;
+}
+
 
 const STEPS = ["Hiker", "Reservation", "Confirm"];
 const MIN_QUERY_LENGTH = 2; // characters typed before the search starts
@@ -92,6 +101,7 @@ export default function ReserveForHiker() {
   const [selectedSlotIndex, setSelectedSlotIndex] = useState("");
   const [partySizeInput, setPartySizeInput] = useState("2");
   const [requirements, setRequirements] = useState([]);
+  const nextRequirementId = useRef(1); // a stable key for each requirement row
   const [stepError, setStepError] = useState("");
 
   // step 3
@@ -240,8 +250,15 @@ export default function ReserveForHiker() {
     setStep(0);
   }
 
+  // how many guests of the party are already covered by a requirement
+  const coveredPeople = requirements.reduce((total, requirement) => total + (Number(requirement.people) || 0), 0);
+  const uncoveredPeople = Math.max((Number.isInteger(partySize) ? partySize : 0) - coveredPeople, 0);
+
   function addRequirement() {
-    setRequirements((current) => [...current, { allergies: false, description: "" }]);
+    if (uncoveredPeople <= 0) return;
+    const id = nextRequirementId.current;
+    nextRequirementId.current += 1;
+    setRequirements((current) => [...current, { id, people: "1", allergies: false, description: "" }]);
   }
 
   function updateRequirement(index, changes) {
@@ -266,8 +283,18 @@ export default function ReserveForHiker() {
       );
       return;
     }
-    if (requirements.some((requirement) => !requirement.description.trim())) {
-      setStepError("Each requirement needs a description. Fill it in or remove it.");
+    const invalidRequirement = requirements.some((requirement) => {
+      const people = Number(requirement.people);
+      return !Number.isInteger(people) || people < 1 || !requirement.description.trim();
+    });
+    if (invalidRequirement) {
+      setStepError("Each requirement needs a number of people (at least 1) and a description. Fill it in or remove it.");
+      return;
+    }
+    if (coveredPeople > partySize) {
+      setStepError(
+        `The requirements cover ${coveredPeople} people, but the party has only ${partySize}. Adjust the numbers.`
+      );
       return;
     }
     setStepError("");
@@ -286,7 +313,7 @@ export default function ReserveForHiker() {
         partySize,
         requirements: requirements.map((requirement) => ({
           allergies: requirement.allergies,
-          description: requirement.description.trim(),
+          description: requirementText(requirement),
         })),
       });
       setResult(booking);
@@ -314,12 +341,16 @@ export default function ReserveForHiker() {
     setStep(0);
   }
 
+  // the review shows allergies and dietary requirements on separate lines
+  const allergyLines = requirements.filter((requirement) => requirement.allergies).map(requirementText);
+  const dietaryLines = requirements.filter((requirement) => !requirement.allergies).map(requirementText);
+
   if (result) {
     const tables = result.tables ?? [];
     const doneDate = result.date || selectedDate;
     const doneRequirements = requirements.map((requirement) => ({
       allergies: requirement.allergies,
-      description: requirement.description.trim(),
+      description: requirementText(requirement),
     }));
     return (
       <div className="app-shell">
@@ -719,41 +750,88 @@ export default function ReserveForHiker() {
               Requirements <small>optional</small>
             </h2>
             {requirements.map((requirement, index) => (
-              <div className="rh-req" key={index}>
-                <label className="rh-check">
+              <div
+                className={`rh-req ${requirement.allergies ? "rh-req--allergy" : "rh-req--dietary"}`}
+                key={requirement.id}
+              >
+                <div className="rh-req-head">
+                  <div
+                    className="rh-req-kind"
+                    role="radiogroup"
+                    aria-label={`Kind of requirement ${index + 1}`}
+                  >
+                    <label className={`rh-kind rh-kind--dietary${requirement.allergies ? "" : " rh-kind--on"}`}>
+                      <input
+                        type="radio"
+                        name={`requirement-kind-${requirement.id}`}
+                        checked={!requirement.allergies}
+                        onChange={() => updateRequirement(index, { allergies: false })}
+                      />
+                      <span>Dietary</span>
+                    </label>
+                    <label className={`rh-kind rh-kind--allergy${requirement.allergies ? " rh-kind--on" : ""}`}>
+                      <input
+                        type="radio"
+                        name={`requirement-kind-${requirement.id}`}
+                        checked={requirement.allergies}
+                        onChange={() => updateRequirement(index, { allergies: true })}
+                      />
+                      <span>Allergy</span>
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    className="rh-req-remove"
+                    onClick={() => removeRequirement(index)}
+                    aria-label={`Remove requirement ${index + 1}`}
+                  >
+                    Remove
+                  </button>
+                </div>
+
+                <div className="rh-req-body">
+                  <label className="rh-req-people">
+                    <span>People</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max={Math.max(uncoveredPeople + (Number(requirement.people) || 0), 1)}
+                      step="1"
+                      inputMode="numeric"
+                      value={requirement.people}
+                      onChange={(event) => updateRequirement(index, { people: event.target.value })}
+                      aria-label={`Number of people for requirement ${index + 1}`}
+                    />
+                  </label>
                   <input
-                    type="checkbox"
-                    checked={requirement.allergies}
+                    type="text"
+                    className="rh-req-text"
+                    value={requirement.description}
                     onChange={(event) =>
-                      updateRequirement(index, { allergies: event.target.checked })
+                      updateRequirement(index, { description: event.target.value })
                     }
+                    placeholder={
+                      requirement.allergies
+                        ? "E.g. peanuts, shellfish, gluten"
+                        : "E.g. vegetarian, vegan, no pork"
+                    }
+                    maxLength={450}
+                    aria-label={`Description of requirement ${index + 1}`}
                   />
-                  <span>Allergy</span>
-                </label>
-                <input
-                  type="text"
-                  className="rh-req-text"
-                  value={requirement.description}
-                  onChange={(event) =>
-                    updateRequirement(index, { description: event.target.value })
-                  }
-                  placeholder="E.g. 2 vegetarians, 1 peanut allergy"
-                  maxLength={500}
-                  aria-label={`Requirement ${index + 1}`}
-                />
-                <button
-                  type="button"
-                  className="rh-req-remove"
-                  onClick={() => removeRequirement(index)}
-                  aria-label={`Remove requirement ${index + 1}`}
-                >
-                  Remove
-                </button>
+                </div>
               </div>
             ))}
-            <button type="button" className="rh-link" onClick={addRequirement}>
+            <button
+              type="button"
+              className="rh-link"
+              onClick={addRequirement}
+              disabled={uncoveredPeople <= 0}
+            >
               + Add a requirement
             </button>
+            {requirements.length > 0 && uncoveredPeople <= 0 && (
+              <p className="rh-muted">All the guests are already covered by a requirement.</p>
+            )}
 
             {stepError && (
               <div className="rh-error" role="alert">
@@ -794,19 +872,24 @@ export default function ReserveForHiker() {
                 <dt>Party size</dt>
                 <dd>{guestsLabel(partySize)}</dd>
               </div>
-              <div>
-                <dt>Requirements</dt>
-                <dd>
-                  {requirements.length === 0
-                    ? "None"
-                    : requirements
-                        .map(
-                          (requirement) =>
-                            `${requirement.allergies ? "Allergy: " : ""}${requirement.description.trim()}`
-                        )
-                        .join("; ")}
-                </dd>
-              </div>
+              {requirements.length === 0 && (
+                <div>
+                  <dt>Requirements</dt>
+                  <dd>None</dd>
+                </div>
+              )}
+              {allergyLines.length > 0 && (
+                <div>
+                  <dt>Allergies</dt>
+                  <dd>{allergyLines.join("; ")}</dd>
+                </div>
+              )}
+              {dietaryLines.length > 0 && (
+                <div>
+                  <dt>Dietary</dt>
+                  <dd>{dietaryLines.join("; ")}</dd>
+                </div>
+              )}
             </dl>
 
             {saveError && (
