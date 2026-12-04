@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import NavBar from "../components/NavBar";
+import MenuEditor from "../components/MenuEditor";
 import MenuText from "../components/MenuText";
+import { removeSlotMenu, setSlotMenu } from "../api";
 import { getSlot, listSlots, listTables } from "../staff/slotsApi";
 import {
   addDays,
@@ -14,6 +16,7 @@ import {
   summariseSlot,
   todayInHut,
 } from "../staff/slotUtils";
+import { MENU_MAX_LENGTH } from "../staff/menuFormat";
 import "../auth/auth.css";
 import "../staff/staff.css";
 
@@ -87,6 +90,11 @@ export default function StaffSlots() {
   useEffect(() => {
     if (day) loadDay(day);
   }, [day, loadDay]);
+
+  // a slot's menu was saved or removed: show it without loading the whole day again
+  function changeSlotMenu(slotId, menu) {
+    setSlots((current) => current.map((slot) => (slot.id === slotId ? { ...slot, menu } : slot)));
+  }
 
   function changeDay(next) {
     if (next && isValidDay(next)) setDay(next);
@@ -230,7 +238,7 @@ export default function StaffSlots() {
 
             <ul className="st-slots">
               {slots.map((slot) => (
-                <SlotCard key={slot.id} slot={slot} />
+                <SlotCard key={slot.id} slot={slot} onMenuChange={changeSlotMenu} />
               ))}
             </ul>
           </>
@@ -240,7 +248,7 @@ export default function StaffSlots() {
   );
 }
 
-function SlotCard({ slot }) {
+function SlotCard({ slot, onMenuChange }) {
   const [open, setOpen] = useState(false);
   const panelId = `st-tables-${slot.id}`;
 
@@ -332,11 +340,126 @@ function SlotCard({ slot }) {
       )}
 
       {(open || slot.tables.length === 0) && (
-        <div className="me-slot-menu">
-          <h4>Menu</h4>
-          {slot.menu ? <MenuText text={slot.menu} /> : <p className="st-hint">No menu yet.</p>}
-        </div>
+        <SlotMenu slot={slot} onMenuChange={onMenuChange} />
       )}
     </li>
+  );
+}
+
+// The menu of one slot. Staff can add, change or remove it until the slot starts;
+// after that it stays as it was. Changing it only changes this slot.
+function SlotMenu({ slot, onMenuChange }) {
+  const [mode, setMode] = useState("view"); // view | edit | confirmRemove
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState(null); // { tone: "error" | "ok", text }
+  const editorId = `me-slot-menu-${slot.id}`;
+  const canChange = new Date(slot.start).getTime() > Date.now();
+
+  function startEdit() {
+    setText(slot.menu ?? "");
+    setMessage(null);
+    setMode("edit");
+  }
+
+  function cancel() {
+    setMode("view");
+    setMessage(null);
+  }
+
+  async function save() {
+    const trimmed = text.trim();
+    if (!trimmed) {
+      setMessage({ tone: "error", text: "Write the menu first, or cancel." });
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    try {
+      const saved = await setSlotMenu(slot.id, { textMenu: trimmed });
+      onMenuChange(slot.id, saved?.text_menu ?? trimmed);
+      setMode("view");
+      setMessage({ tone: "ok", text: "Menu saved for this slot." });
+    } catch (caught) {
+      setMessage({ tone: "error", text: caught?.message || "The menu could not be saved. Try again." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await removeSlotMenu(slot.id);
+      onMenuChange(slot.id, null);
+      setMode("view");
+      setMessage({ tone: "ok", text: "Menu removed from this slot." });
+    } catch (caught) {
+      setMode("view");
+      setMessage({ tone: "error", text: caught?.message || "The menu could not be removed. Try again." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="me-slot-menu">
+      <h4>Menu</h4>
+
+      {mode === "edit" ? (
+        <div className="me-slot-edit">
+          <MenuEditor id={editorId} value={text} onChange={setText} label="Menu for this slot" disabled={busy} maxLength={MENU_MAX_LENGTH} />
+          <p className="me-note">Only this slot changes. Other slots that use the same menu keep theirs.</p>
+          <div className="me-slot-actions">
+            <button type="button" className="me-btn me-btn--primary" onClick={save} disabled={busy}>
+              {busy ? "Saving…" : "Save menu"}
+            </button>
+            <button type="button" className="me-btn me-btn--ghost" onClick={cancel} disabled={busy}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {slot.menu ? <MenuText text={slot.menu} /> : <p className="st-hint">No menu yet.</p>}
+
+          {canChange && mode === "view" && (
+            <div className="me-slot-actions">
+              <button type="button" className="me-btn me-btn--ghost" onClick={startEdit} disabled={busy}>
+                {slot.menu ? "Edit menu" : "Add menu"}
+              </button>
+              {slot.menu && (
+                <button type="button" className="me-btn me-btn--danger" onClick={() => { setMessage(null); setMode("confirmRemove"); }} disabled={busy}>
+                  Remove menu
+                </button>
+              )}
+            </div>
+          )}
+
+          {canChange && mode === "confirmRemove" && (
+            <div className="me-confirm" role="alertdialog" aria-label="Remove the menu from this slot">
+              <p>Remove the menu from this slot? Hikers will no longer see it.</p>
+              <div className="me-slot-actions">
+                <button type="button" className="me-btn me-btn--danger" onClick={remove} disabled={busy}>
+                  {busy ? "Removing…" : "Remove"}
+                </button>
+                <button type="button" className="me-btn me-btn--ghost" onClick={cancel} disabled={busy}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!canChange && <p className="me-note me-slot-locked">Menus can't be changed once the slot has started.</p>}
+        </>
+      )}
+
+      {message && (
+        <p className={`me-note ${message.tone === "error" ? "me-note--error" : "me-note--ok"}`} role={message.tone === "error" ? "alert" : "status"}>
+          {message.text}
+        </p>
+      )}
+    </div>
   );
 }
