@@ -318,15 +318,15 @@ export default function Availability() {
         {date && !slotsLoading && slotsOfDate.length === 0 && !slotsError && (
           <p className="av-note">There are no time slots on {formatDate(date)}. Try another date.</p>
         )}
-        {selectedSlot && (
+        {result?.slot && (
           <section className="av-menu" aria-live="polite" aria-labelledby="av-menu-title">
             <div className="av-menu__heading">
               <span className="av-menu__eyebrow">For this time slot</span>
               <h2 id="av-menu-title">Menu</h2>
-              <p>{formatDate(date)} · {formatSlot(selectedSlot)}</p>
+              <p>{formatDate(result.date)} · {formatSlot(result.slot)}</p>
             </div>
-            {selectedSlot.textMenu ? (
-              <div className="av-menu__text">{selectedSlot.textMenu}</div>
+            {result.slot.textMenu ? (
+              <div className="av-menu__text">{result.slot.textMenu}</div>
             ) : (
               <p className="av-menu__empty">No menu has been published for this time slot yet.</p>
             )}

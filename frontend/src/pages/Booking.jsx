@@ -533,9 +533,9 @@ export default function Booking() {
                           <span className="step">MENU</span>
                           <h3 id="slot-menu-title">Menu for this time slot</h3>
                         </div>
-                        {getMenuLines(selectedSlot.text_menu).length > 0 ? (
+                        {getMenuLines(selectedSlot.textMenu).length > 0 ? (
                           <ul className="slot-menu-list">
-                            {getMenuLines(selectedSlot.text_menu).map((line, index) => (
+                            {getMenuLines(selectedSlot.textMenu).map((line, index) => (
                               <li key={`${index}-${line}`}>{line}</li>
                             ))}
                           </ul>
