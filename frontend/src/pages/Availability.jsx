@@ -108,7 +108,7 @@ export default function Availability() {
         if (!cancelled) setSlotsLoading(false);
       }
     }
-    load();
+    void load();
     return () => {
       cancelled = true;
     };
@@ -130,7 +130,7 @@ export default function Availability() {
     if (restored.current || slotsLoading) return;
     restored.current = true;
     if (wanted.date && wanted.time && wanted.party && wanted.date >= todayKey) {
-      runCheck(wanted.date, wanted.time, wanted.party);
+      void runCheck(wanted.date, wanted.time, wanted.party);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slotsLoading]);
@@ -192,7 +192,7 @@ export default function Availability() {
     if (date < todayKey) return setFormError("Choose today or a later date.");
     if (!time) return setFormError("Choose a time.");
     if (!guestsValid) return setFormError("Enter how many guests, at least 1.");
-    runCheck(date, time, guestCount);
+    void runCheck(date, time, guestCount);
   }
 
   // login and register bring the visitor back here with the same search

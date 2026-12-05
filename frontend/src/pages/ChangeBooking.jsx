@@ -109,7 +109,7 @@ export default function ChangeBooking() {
       }
     }
 
-    loadAvailability();
+    void loadAvailability();
     return () => {
       cancelled = true;
     };
