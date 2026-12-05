@@ -166,7 +166,7 @@ export default function ReserveForHiker() {
       }
     }
 
-    load();
+    void load();
     return () => {
       cancelled = true;
     };
@@ -234,14 +234,14 @@ export default function ReserveForHiker() {
 
   async function cancelAndLeave() {
     if (leaving) return;
-    if (await removeGuestIfShown()) navigate("/staff/slots");
+    if (await removeGuestIfShown()) void navigate("/staff/slots");
   }
 
   async function changeHiker() {
     if (leaving) return;
     if (!(await removeGuestIfShown())) return;
     // clear the saved page state too, so a refresh cannot bring the removed guest back
-    navigate("/staff/reserve", { replace: true, state: null });
+    void navigate("/staff/reserve", { replace: true, state: null });
     setHiker(null);
     setQuery("");
     setResults([]);

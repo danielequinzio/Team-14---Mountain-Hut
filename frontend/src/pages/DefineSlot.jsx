@@ -99,7 +99,7 @@ export default function DefineSlot() {
     }
 
     let cancelled = false;
-    (async () => {
+    void (async () => {
       setCopyLoading(true);
       setCopySlotId("");
       setError("");

@@ -181,7 +181,7 @@ export default function Booking() {
       }
     }
     
-    loadMonth();
+    void loadMonth();
     
     return () => {
       cancelled = true;
@@ -348,7 +348,7 @@ export default function Booking() {
         partySize,
         requirements: bookingRequirements,
       });
-      navigate("/reservation-detail", {
+      void navigate("/reservation-detail", {
         state: {
           booking: result, date: selectedDate, start: selectedSlot.start,
           end: selectedSlot.end, partySize, availableSeats: selectedSlot.availableSeats,
