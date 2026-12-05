@@ -452,8 +452,13 @@
   font-size: .78rem;
   text-align: center;
 }
-.registered-hike-card { display: block; }
-.registered-hike-main { width: 100%; }
+.registered-hike-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+}
+.registered-hike-main { flex: 1; min-width: 0; }
 .registered-hike-heading {
   display: flex;
   align-items: flex-start;
@@ -506,8 +511,9 @@
 /* MH-22 — safe arrival and Travel Log */
 .registered-hike-actions {
   display: flex;
+  flex: 0 0 auto;
+  align-items: center;
   justify-content: flex-end;
-  margin-top: 20px;
 }
 
 .registered-hike-complete-button {
@@ -542,4 +548,91 @@
     width: 100%;
     text-align: center;
   }
+}
+
+/* Confirmation pop-up for "Hike completed".
+   Values mirror the .cancel-booking-modal styles in CancelBooking.css. */
+.hike-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(5, 11, 18, 0.76);
+  backdrop-filter: blur(5px);
+}
+
+.hike-confirm-modal {
+  width: min(460px, 100%);
+  padding: 30px;
+  border: 1px solid rgba(220, 190, 125, 0.25);
+  border-radius: 18px;
+  background: #1c2635;
+  color: #e6edf3;
+  text-align: center;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.42);
+}
+
+.hike-confirm-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  color: #f1d38b;
+  background: rgba(212, 171, 83, 0.14);
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+.hike-confirm-modal h2 { margin: 0 0 10px; color: #e6edf3; }
+.hike-confirm-modal p { color: #cbd5e1; line-height: 1.6; }
+
+.hike-confirm-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.hike-confirm-secondary,
+.hike-confirm-danger,
+.hike-confirm-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hike-confirm-secondary {
+  color: #e6edf3;
+  background: #1c2635;
+  border-color: #64748b;
+}
+.hike-confirm-secondary:hover:not(:disabled) {
+  background: #243042;
+  border-color: #8193ab;
+}
+
+.hike-confirm-danger { color: #fff; background: #8f3338; }
+.hike-confirm-danger:hover:not(:disabled) { background: #7f2d32; }
+
+.hike-confirm-primary { color: #0d1117; background: #e9b85f; }
+.hike-confirm-primary:hover:not(:disabled) { background: #f0c879; }
+
+.hike-confirm-secondary:disabled,
+.hike-confirm-danger:disabled,
+.hike-confirm-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }

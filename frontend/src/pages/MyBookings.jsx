@@ -56,8 +56,12 @@ export default function MyBookings() {
   const [bookingsError, setBookingsError] = useState("");
   const [hikesError, setHikesError] = useState("");
   const [completingHikeId, setCompletingHikeId] = useState(null);
+  const [pendingHike, setPendingHike] = useState(null);
   const [hikeActionError, setHikeActionError] = useState("");
   const [hikeActionSuccess, setHikeActionSuccess] = useState("");
+  const [showRegisteredMessage, setShowRegisteredMessage] = useState(
+    Boolean(location.state?.registered)
+  );
 
   const loadBookings = useCallback(async () => {
     setBookingsLoading(true);
@@ -94,6 +98,28 @@ export default function MyBookings() {
     loadHikes();
   }, [loadBookings, loadHikes]);
 
+  // Clear the router state so the "registered" message doesn't come back on refresh.
+  useEffect(() => {
+    if (location.state?.registered) {
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Auto-hide the "hike registered" message after 5 seconds.
+  useEffect(() => {
+    if (!showRegisteredMessage) return undefined;
+    const timer = setTimeout(() => setShowRegisteredMessage(false), 5000);
+    return () => clearTimeout(timer);
+  }, [showRegisteredMessage]);
+
+  // Auto-hide the hike action success message (completed/cancelled) after 5 seconds.
+  useEffect(() => {
+    if (!hikeActionSuccess) return undefined;
+    const timer = setTimeout(() => setHikeActionSuccess(""), 5000);
+    return () => clearTimeout(timer);
+  }, [hikeActionSuccess]);
+
   useEffect(() => {
     const view = searchParams.get("view");
     setActiveView(view === "hikes" || view === "travel-log" ? view : "bookings");
@@ -105,13 +131,14 @@ export default function MyBookings() {
     setSearchParams(view === "bookings" ? {} : { view }, { replace: false });
   }
 
-  async function handleSafeArrival(hike) {
-    const notStarted = startsInFuture(hike);
-    const confirmation = notStarted
-      ? "This hike has not started yet. Marking it as completed will record it as cancelled. Continue?"
-      : "Confirm that you have safely returned from this hike?";
+  function handleSafeArrival(hike) {
+    setHikeActionError("");
+    setPendingHike(hike);
+  }
 
-    if (!window.confirm(confirmation)) return;
+  async function confirmSafeArrival() {
+    const hike = pendingHike;
+    if (!hike) return;
 
     setCompletingHikeId(hike.id);
     setHikeActionError("");
@@ -134,6 +161,7 @@ export default function MyBookings() {
       setHikeActionError(error.message || "Could not confirm the hike.");
     } finally {
       setCompletingHikeId(null);
+      setPendingHike(null);
     }
   }
 
@@ -191,7 +219,7 @@ export default function MyBookings() {
             </button>
           </div>
 
-          {location.state?.registered && activeView === "hikes" && (
+          {showRegisteredMessage && activeView === "hikes" && (
             <section className="my-bookings-message hike-registration-success" role="status">
               Your hike was registered successfully.
             </section>
@@ -342,11 +370,6 @@ export default function MyBookings() {
                             <span className="my-booking-label">HIKE {hasValue(hike.id) ? `#${hike.id}` : "REGISTRATION"}</span>
                             <h3>{hike.name || "Mountain hike"}</h3>
                           </div>
-                          <span className={`registered-hike-status ${
-                            hike.arrived ? (cancelled ? "is-cancelled" : "is-arrived") : "is-planned"
-                          }`}>
-                            {hike.arrived ? (cancelled ? "Cancelled" : "Completed") : "Planned"}
-                          </span>
                         </div>
                         <p className="registered-hike-destination">Destination <strong>{hike.destination_name || "—"}</strong></p>
                         {routeDescription && <p className="registered-hike-route">{routeDescription}</p>}
@@ -384,6 +407,61 @@ export default function MyBookings() {
           </div>
         </div>
       </main>
+
+      {pendingHike && (() => {
+        const notStarted = startsInFuture(pendingHike);
+        const saving = completingHikeId === pendingHike.id;
+        return (
+          <div
+            className="hike-confirm-backdrop"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !saving) setPendingHike(null);
+            }}
+          >
+            <section
+              className="hike-confirm-modal"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="hike-confirm-title"
+              aria-describedby="hike-confirm-description"
+            >
+              <div className="hike-confirm-icon">{notStarted ? "!" : "✓"}</div>
+              <h2 id="hike-confirm-title">
+                {notStarted ? "Confirm cancellation" : "Confirm safe arrival"}
+              </h2>
+              <strong>
+                {notStarted
+                  ? "This hike has not started yet."
+                  : "Have you safely returned from this hike?"}
+              </strong>
+              <p id="hike-confirm-description">
+                {notStarted
+                  ? "Marking it as completed will record it as cancelled and move it to your Travel Log."
+                  : "The hike will be marked as completed and moved to your Travel Log."}
+              </p>
+              <div className="hike-confirm-actions">
+                <button
+                  type="button"
+                  className="hike-confirm-secondary"
+                  disabled={saving}
+                  onClick={() => setPendingHike(null)}
+                >
+                  {notStarted ? "No, keep it" : "Not yet"}
+                </button>
+                <button
+                  type="button"
+                  className={notStarted ? "hike-confirm-danger" : "hike-confirm-primary"}
+                  disabled={saving}
+                  onClick={confirmSafeArrival}
+                >
+                  {saving ? "Saving…" : notStarted ? "Yes, cancel hike" : "Yes, I'm back safe"}
+                </button>
+              </div>
+            </section>
+          </div>
+        );
+      })()}
     </div>
   );
 }
