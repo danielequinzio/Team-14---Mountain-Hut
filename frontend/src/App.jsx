@@ -9,6 +9,7 @@ import MyBookings from "./pages/MyBookings";
 import ChangeBooking from "./pages/ChangeBooking";
 import ReservationDetail from "./pages/ReservationDetail";
 import StaffSlots from "./pages/StaffSlots";
+import ActiveHikes from "./pages/ActiveHikes";
 import RequireRole from "./auth/RequireRole";
 import StaffRedirect from "./auth/StaffRedirect";
 import { ROLES, STAFF_ROLES } from "./auth/roles";
@@ -89,6 +90,14 @@ export default function App() {
         element={
           <RequireRole roles={STAFF_ROLES}>
             <StaffSlots />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/staff/active-hikes"
+        element={
+          <RequireRole roles={STAFF_ROLES}>
+            <ActiveHikes />
           </RequireRole>
         }
       />

@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 
 from app.database import SessionDep, transaction
 from app.models import (
+    ActiveHikePublic,
     CurrentUser,
     Hike,
     HikeCopy,
@@ -18,7 +19,9 @@ from app.models import (
     PopularHikeCreate,
     PopularHikePublic,
     Roles,
+    User,
 )
+from app.models.hike import HUT_TIMEZONE
 from app.services.auth import require_role
 from app.services.user import EmployeeOrWarden
 
@@ -163,6 +166,34 @@ def get_my_hikes(
     ).all())
     points = _points_of(session, hikes)
     return [HikePublic(**hike.model_dump(), points=points[hike.id]) for hike in hikes]
+
+
+@router.get("/active", response_model=list[ActiveHikePublic], status_code=status.HTTP_200_OK)
+def get_active_hikes(session: SessionDep, user: EmployeeOrWarden):
+    now = datetime.now(HUT_TIMEZONE)
+    hikes_and_hikers = session.exec(
+        select(Hike, User)
+        .join(User, User.id == Hike.hiker_id)
+        .where(
+            Hike.suggested == False,  # noqa: E712
+            Hike.arrived == False,  # noqa: E712
+            col(Hike.start_time) <= now,
+            User.role == Roles.HIKER,
+        )
+        .order_by(Hike.expected_arrival, Hike.start_time)
+    ).all()
+    hikes = [hike for hike, _ in hikes_and_hikers]
+    points = _points_of(session, hikes)
+    return [
+        ActiveHikePublic(
+            **hike.model_dump(),
+            hiker_username=hiker.username,
+            hiker_name=hiker.name,
+            hiker_surname=hiker.surname,
+            points=points[hike.id],
+        )
+        for hike, hiker in hikes_and_hikers
+    ]
 
 
 @router.post("/popular/copy", response_model=HikePublic, status_code=status.HTTP_201_CREATED)

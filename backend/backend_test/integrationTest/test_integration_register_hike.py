@@ -24,6 +24,7 @@ URL = "/hike"
 POPULAR_URL = "/hike/popular"
 COPY_URL = "/hike/popular/copy"
 MINE_URL = "/hike/mine"
+ACTIVE_URL = "/hike/active"
 POINT_URL = "/point"
 CUSTOM_POINT_URL = "/point/custom"
 PASSWORD = "password123"
@@ -156,6 +157,7 @@ def popular_hike(session):
 @pytest.mark.parametrize("method, url", [
     ("post", URL),
     ("get", MINE_URL),
+    ("get", ACTIVE_URL),
     ("get", POPULAR_URL),
     ("post", COPY_URL),
     ("get", POINT_URL),
@@ -180,6 +182,10 @@ def test_staff_cannot_register_hikes(client, session, method, url, body):
     assert response.status_code == 403
     assert response.json() == {"detail": "Not enough permissions"}
     assert stored_hikes(session) == []
+
+
+def test_hiker_cannot_view_active_hikes(hiker_client):
+    assert hiker_client.get(ACTIVE_URL).status_code == 403
 
 
 # ---------- Tests: POST /hike ----------
@@ -344,6 +350,61 @@ def test_my_hikes_only_mine_newest_first_with_points(hiker_client, session, hike
     assert response.status_code == 200
     assert [hike["id"] for hike in response.json()] == [second["id"], first["id"]]
     assert [[p["id"] for p in hike["points"]] for hike in response.json()] == [[viso.id, lake.id], [lake.id]]
+
+
+# ---------- Tests: GET /hike/active ----------
+
+def test_active_hikes_lists_started_unreturned_hikes_for_staff(client, session):
+    hiker = add_user(session, "anna.rossi")
+    point = add_point(session, "Viso Mozzo", predefined=False)
+    now = datetime.now(HUT_TIMEZONE)
+    active = Hike(
+        hiker_id=hiker.id,
+        name="Giro del lago",
+        destination_name="Rifugio",
+        description="via the lake",
+        start_time=now - timedelta(hours=4),
+        expected_arrival=now - timedelta(hours=1),
+    )
+    future = Hike(
+        hiker_id=hiker.id,
+        name="Future hike",
+        destination_name="Colle",
+        start_time=now + timedelta(hours=1),
+        expected_arrival=now + timedelta(hours=4),
+    )
+    arrived = Hike(
+        hiker_id=hiker.id,
+        name="Returned hike",
+        destination_name="Valley",
+        start_time=now - timedelta(hours=5),
+        expected_arrival=now - timedelta(hours=2),
+        arrived=True,
+    )
+    suggested = Hike(
+        name="Suggested hike",
+        destination_name="Peak",
+        suggested=True,
+        duration_minutes=120,
+    )
+    session.add_all([active, future, arrived, suggested])
+    session.commit()
+    session.refresh(active)
+    session.add(HikePoint(hike_id=active.id, point_id=point.id))
+    session.commit()
+    staff_client = login(client, add_user(session, "luca.bonetti", Roles.EMPLOYEE))
+
+    response = staff_client.get(ACTIVE_URL)
+
+    assert response.status_code == 200
+    [body] = response.json()
+    assert body["id"] == active.id
+    assert body["hiker_username"] == "anna.rossi"
+    assert (body["hiker_name"], body["hiker_surname"]) == ("Anna", "Rossi")
+    assert body["destination_name"] == "Rifugio"
+    assert body["description"] == "via the lake"
+    assert body["expected_arrival"] is not None
+    assert [item["name"] for item in body["points"]] == ["Viso Mozzo"]
 
 
 # ---------- Tests: GET /hike/popular ----------
