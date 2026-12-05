@@ -1,218 +1,387 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import NavBar from "../components/NavBar";
-import { getMyBookings } from "../api";
+import { getMyBookings, getMyHikes, markHikeSafeArrival } from "../api";
 import "./MyBookings.css";
 
-// The API sends slot_time_start / slot_time_end as "HH:MM:SS"
 function formatTime(value) {
   if (!value) return null;
   return String(value).slice(0, 5);
 }
 
-// The API sends slot_date as "YYYY-MM-DD"
 function formatDate(value) {
   if (!value) return null;
-
   const datePart = String(value).slice(0, 10);
-
-  // Use midday to avoid timezone-related date shifts
   const parsed = new Date(`${datePart}T12:00:00`);
   if (Number.isNaN(parsed.getTime())) return datePart;
-
   return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
+    day: "numeric", month: "long", year: "numeric",
   }).format(parsed);
+}
+
+function formatHutDateTime(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value).replace("T", " ").slice(0, 16);
+  return new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Rome",
+  }).format(date);
 }
 
 function hasValue(value) {
   return value !== undefined && value !== null && value !== "";
 }
 
+function startsInFuture(hike) {
+  const start = new Date(hike.start_time);
+  return Number.isFinite(start.getTime()) && start.getTime() > Date.now();
+}
+
+function wasCancelledBeforeDeparture(hike) {
+  return hike.cancelled === true;
+}
 
 export default function MyBookings() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialView = searchParams.get("view");
+  const [activeView, setActiveView] = useState(
+    initialView === "hikes" || initialView === "travel-log" ? initialView : "bookings"
+  );
   const [bookings, setBookings] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [pageError, setPageError] = useState("");
+  const [hikes, setHikes] = useState([]);
+  const [bookingsLoading, setBookingsLoading] = useState(true);
+  const [hikesLoading, setHikesLoading] = useState(true);
+  const [bookingsError, setBookingsError] = useState("");
+  const [hikesError, setHikesError] = useState("");
+  const [completingHikeId, setCompletingHikeId] = useState(null);
+  const [hikeActionError, setHikeActionError] = useState("");
+  const [hikeActionSuccess, setHikeActionSuccess] = useState("");
 
   const loadBookings = useCallback(async () => {
-    setLoading(true);
-    setPageError("");
+    setBookingsLoading(true);
+    setBookingsError("");
     try {
       const result = await getMyBookings();
       setBookings(Array.isArray(result) ? result : []);
     } catch (error) {
-      if (/401|403|not authenticated|unauthorized/i.test(error.message)) {
-        setPageError("Please log in with your hiker account to see your bookings.");
-      } else {
-        setPageError(error.message || "Could not load your bookings.");
-      }
+      setBookingsError(/401|403|not authenticated|unauthorized/i.test(error.message)
+        ? "Please log in with your hiker account to see your bookings."
+        : error.message || "Could not load your bookings.");
     } finally {
-      setLoading(false);
+      setBookingsLoading(false);
+    }
+  }, []);
+
+  const loadHikes = useCallback(async () => {
+    setHikesLoading(true);
+    setHikesError("");
+    try {
+      const result = await getMyHikes();
+      setHikes(Array.isArray(result) ? result : []);
+    } catch (error) {
+      setHikesError(/401|403|not authenticated|unauthorized/i.test(error.message)
+        ? "Please log in with your hiker account to see your registered hikes."
+        : error.message || "Could not load your registered hikes.");
+    } finally {
+      setHikesLoading(false);
     }
   }, []);
 
   useEffect(() => {
     loadBookings();
-  }, [loadBookings]);
+    loadHikes();
+  }, [loadBookings, loadHikes]);
+
+  useEffect(() => {
+    const view = searchParams.get("view");
+    setActiveView(view === "hikes" || view === "travel-log" ? view : "bookings");
+  }, [searchParams]);
+
+  function switchView(view) {
+    setActiveView(view);
+    setHikeActionError("");
+    setSearchParams(view === "bookings" ? {} : { view }, { replace: false });
+  }
+
+  async function handleSafeArrival(hike) {
+    const notStarted = startsInFuture(hike);
+    const confirmation = notStarted
+      ? "This hike has not started yet. Marking it as completed will record it as cancelled. Continue?"
+      : "Confirm that you have safely returned from this hike?";
+
+    if (!window.confirm(confirmation)) return;
+
+    setCompletingHikeId(hike.id);
+    setHikeActionError("");
+    setHikeActionSuccess("");
+
+    try {
+      const updatedHike = await markHikeSafeArrival(hike.id);
+      setHikes((current) =>
+        current.map((item) => item.id === hike.id
+          ? { ...item, ...updatedHike, arrived: true }
+          : item)
+      );
+      switchView("travel-log");
+      setHikeActionSuccess(
+        updatedHike.cancelled
+          ? "Your hike was cancelled and moved to the Travel Log."
+          : "Your safe arrival was confirmed and the hike was moved to the Travel Log."
+      );
+    } catch (error) {
+      setHikeActionError(error.message || "Could not confirm the hike.");
+    } finally {
+      setCompletingHikeId(null);
+    }
+  }
+
+  const pageError = activeView === "bookings" ? bookingsError : hikesError;
+  const loading = activeView === "bookings" ? bookingsLoading : hikesLoading;
+  const retry = activeView === "bookings" ? loadBookings : loadHikes;
+  const plannedHikes = hikes.filter((hike) => !hike.arrived);
+  const travelLogHikes = hikes.filter((hike) => hike.arrived);
+  const visibleHikes = activeView === "travel-log" ? travelLogHikes : plannedHikes;
 
   return (
     <div className="app-shell">
       <NavBar />
-
       <main className="my-bookings-page">
         <div className="my-bookings-container">
           <div className="my-bookings-heading">
             <p className="my-bookings-eyebrow">YOUR ACCOUNT</p>
             <h1>My Bookings</h1>
-            <p>View and manage your table reservations at Rifugio Alpe Serena.</p>
+            <p>View and manage your table reservations and registered mountain hikes.</p>
           </div>
 
-          {pageError && (
-            <section className="my-bookings-message" role="alert">
-              <p>{pageError}</p>
-              {/Please log in/i.test(pageError) ? (
-                <Link className="my-bookings-primary-link" to="/login">Log in</Link>
-              ) : (
-                <button className="my-bookings-secondary-button" onClick={loadBookings}>
-                  Try again
-                </button>
-              )}
+          <div className="account-view-tabs" role="tablist" aria-label="Your reservations and hikes">
+            <button
+              type="button"
+              role="tab"
+              id="reserved-tables-tab"
+              aria-selected={activeView === "bookings"}
+              aria-controls="account-view-panel"
+              className={`account-view-tab ${activeView === "bookings" ? "is-active" : ""}`}
+              onClick={() => switchView("bookings")}
+            >
+              Reserved tables <span>{bookings.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="registered-hikes-tab"
+              aria-selected={activeView === "hikes"}
+              aria-controls="account-view-panel"
+              className={`account-view-tab ${activeView === "hikes" ? "is-active" : ""}`}
+              onClick={() => switchView("hikes")}
+            >
+              Registered hikes <span>{plannedHikes.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="travel-log-tab"
+              aria-selected={activeView === "travel-log"}
+              aria-controls="account-view-panel"
+              className={`account-view-tab ${activeView === "travel-log" ? "is-active" : ""}`}
+              onClick={() => switchView("travel-log")}
+            >
+              Travel Log <span>{travelLogHikes.length}</span>
+            </button>
+          </div>
+
+          {location.state?.registered && activeView === "hikes" && (
+            <section className="my-bookings-message hike-registration-success" role="status">
+              Your hike was registered successfully.
+            </section>
+          )}
+          {hikeActionSuccess && (
+            <section className="my-bookings-message hike-registration-success" role="status">
+              {hikeActionSuccess}
             </section>
           )}
 
-          {loading ? (
-            <section className="my-bookings-message">Loading your bookings…</section>
-          ) : !pageError && bookings.length === 0 ? (
-            <section className="my-bookings-empty">
-              <div className="my-bookings-empty-icon">▣</div>
-              <h2>No bookings yet</h2>
-              <p>Your table reservations will appear here once you book a table.</p>
-              <Link className="my-bookings-primary-link" to="/booking">
-                Book a table
-              </Link>
-            </section>
-          ) : !pageError ? (
-            <section className="my-bookings-list">
-              <div className="my-bookings-list-heading">
-                <h2>Your reservations</h2>
-                <span>{bookings.length} {bookings.length === 1 ? "booking" : "bookings"}</span>
-              </div>
+          <div id="account-view-panel" role="tabpanel" aria-labelledby={
+            activeView === "travel-log" ? "travel-log-tab"
+              : activeView === "hikes" ? "registered-hikes-tab" : "reserved-tables-tab"
+          }>
+            {pageError && (
+              <section className="my-bookings-message" role="alert">
+                <p>{pageError}</p>
+                {/Please log in/i.test(pageError) ? (
+                  <Link className="my-bookings-primary-link" to="/login">Log in</Link>
+                ) : (
+                  <button className="my-bookings-secondary-button" onClick={retry}>Try again</button>
+                )}
+              </section>
+            )}
 
-              {bookings.map((booking, index) => {
-                const date = formatDate(booking.slot_date);
-                const startTime = formatTime(booking.slot_time_start);
-                const endTime = formatTime(booking.slot_time_end);
-                const requirements = Array.isArray(booking.requirements)
-                  ? booking.requirements.filter(
-                      (requirement) =>
-                        requirement &&
-                        typeof requirement === "object" &&
-                        hasValue(requirement.description)
-                    )
-                  : [];
-                const tables = Array.isArray(booking.tables) ? booking.tables : [];
-
-                return (
-                  <article className="my-booking-card" key={booking.id ?? index}>
-                    <div className="my-booking-main">
-                      <div className="my-booking-date">
-                        <span className="my-booking-date-icon">▣</span>
-                        <div>
-                          <span className="my-booking-label">RESERVATION</span>
-                          <h3>{hasValue(booking.id) ? `Booking #${booking.id}` : `Booking ${index + 1}`}</h3>
-                        </div>
-                      </div>
-
-                      <div className="my-booking-details">
-                        {date && (
+            {loading ? (
+              <section className="my-bookings-message">
+                {activeView === "hikes" ? "Loading your registered hikes…" : "Loading your bookings…"}
+              </section>
+            ) : !pageError && activeView === "bookings" && bookings.length === 0 ? (
+              <section className="my-bookings-empty">
+                <div className="my-bookings-empty-icon">▣</div>
+                <h2>No bookings yet</h2>
+                <p>Your table reservations will appear here once you book a table.</p>
+                <Link className="my-bookings-primary-link" to="/booking">Book a table</Link>
+              </section>
+            ) : !pageError && activeView === "bookings" ? (
+              <section className="my-bookings-list">
+                <div className="my-bookings-list-heading">
+                  <h2>Your reservations</h2>
+                  <span>{bookings.length} {bookings.length === 1 ? "booking" : "bookings"}</span>
+                </div>
+                {bookings.map((booking, index) => {
+                  const date = formatDate(booking.slot_date);
+                  const startTime = formatTime(booking.slot_time_start);
+                  const endTime = formatTime(booking.slot_time_end);
+                  const requirements = Array.isArray(booking.requirements)
+                    ? booking.requirements.filter((item) => item && typeof item === "object" && hasValue(item.description))
+                    : [];
+                  const tables = Array.isArray(booking.tables) ? booking.tables : [];
+                  return (
+                    <article className="my-booking-card" key={booking.id ?? index}>
+                      <div className="my-booking-main">
+                        <div className="my-booking-date">
+                          <span className="my-booking-date-icon">▣</span>
                           <div>
+                            <span className="my-booking-label">RESERVATION</span>
+                            <h3>{hasValue(booking.id) ? `Booking #${booking.id}` : `Booking ${index + 1}`}</h3>
+                          </div>
+                        </div>
+                        <div className="my-booking-details">
+                          {date && <div>
                             <span className="my-booking-label">DATE</span>
                             <strong>{date}</strong>
-                          </div>
-                        )}
-                        {startTime && (
-                          <div>
+                          </div>}
+                          {startTime && <div>
                             <span className="my-booking-label">START TIME</span>
                             <strong>{startTime}</strong>
-                          </div>
-                        )}
-                        {endTime && (
-                          <div>
+                          </div>}
+                          {endTime && <div>
                             <span className="my-booking-label">END TIME</span>
                             <strong>{endTime}</strong>
-                          </div>
-                        )}
-                        {hasValue(booking.party_size) && (
-                          <div>
+                          </div>}
+                          {hasValue(booking.party_size) && <div>
                             <span className="my-booking-label">PARTY SIZE</span>
                             <strong>{booking.party_size} {booking.party_size === 1 ? "guest" : "guests"}</strong>
-                          </div>
-                        )}
-                        {tables.length > 0 && (
-                          <div>
+                          </div>}
+                          {tables.length > 0 && <div>
                             <span className="my-booking-label">ASSIGNED TABLES</span>
-                            <strong>
-                              {tables.map((table) => `#${table.number}${hasValue(table.seats) ? ` (${table.seats} seats)` : ""}`).join(", ")}
-                            </strong>
-                          </div>
+                            <strong>{tables.map((table) => `#${table.number}${hasValue(table.seats) ? ` (${table.seats} seats)` : ""}`).join(", ")}</strong>
+                          </div>}
+                        </div>
+                        {requirements.length > 0 && (
+                          <section className="my-booking-requirements">
+                            <span className="my-booking-label">SPECIAL REQUIREMENTS</span>
+                            <div className="my-booking-requirements-list">
+                              {requirements.map((requirement, requirementIndex) => (
+                                <article className="my-booking-requirement" key={requirement.id ?? requirementIndex}>
+                                  <div className="my-booking-requirement-heading">
+                                    <strong>Requirement {requirementIndex + 1}</strong>
+                                    {requirement.allergies === true 
+                                    ? <span className="allergy-status">Allergy flagged</span> 
+                                    : requirement.allergies === false ? <span className="dietary-status">Dietary requirement</span> 
+                                    : null
+                                    }
+                                  </div>
+                                  <p className="my-booking-requirement-description">{requirement.description}</p>
+                                </article>
+                              ))}
+                            </div>
+                          </section>
                         )}
                       </div>
-
-                      {requirements.length > 0 && (
-                        <section className="my-booking-requirements">
-                          <span className="my-booking-label">SPECIAL REQUIREMENTS</span>
-
-                          <div className="my-booking-requirements-list">
-                            {requirements.map((requirement, requirementIndex) => (
-                              <article
-                                className="my-booking-requirement"
-                                key={requirement.id ?? requirementIndex}
-                              >
-                                <div className="my-booking-requirement-heading">
-                                  <strong>Requirement {requirementIndex + 1}</strong>
-
-                                  {requirement.allergies === true ? (
-                                    <span className="allergy-status">Allergy flagged</span>
-                                  ) : requirement.allergies === false ? (
-                                    <span className="dietary-status">Dietary requirement</span>
-                                  ) : null}
-                                </div>
-
-                                <p className="my-booking-requirement-description">
-                                  {requirement.description}
-                                </p>
-                              </article>
-                            ))}
+                      <div className="my-booking-actions">
+                        <button type="button" className="my-bookings-secondary-button" 
+                          onClick={() => navigate("/my-bookings/edit",{ state: { booking } })}>
+                          Edit booking
+                        </button>
+                        <Link className="my-bookings-danger-button" 
+                          to={`/cancel-booking/${booking.id}`} 
+                          aria-label={`Review cancellation for booking ${booking.id}`}>
+                          Cancel booking
+                        </Link>
+                      </div>
+                    </article>
+                  );
+                })}
+              </section>
+            ) : !pageError && activeView !== "bookings" && visibleHikes.length === 0 ? (
+              <section className="my-bookings-empty">
+                <div className="my-bookings-empty-icon" aria-hidden="true">{activeView === "travel-log" ? "✓" : "⌁"}</div>
+                <h2>{activeView === "travel-log" ? "No completed hikes yet" : "No registered hikes yet"}</h2>
+                <p>{activeView === "travel-log"
+                  ? "Hikes you safely complete or cancel will appear here."
+                  : "Your planned mountain excursions will appear here after you register them."}</p>
+                {activeView === "hikes" && (
+                  <Link className="my-bookings-primary-link" to="/register-hike">Register a hike</Link>
+                )}
+              </section>
+            ) : !pageError && activeView !== "bookings" ? (
+              <section className="my-bookings-list">
+                <div className="my-bookings-list-heading">
+                  <h2>{activeView === "travel-log" ? "Your travel log" : "Your registered hikes"}</h2>
+                  <span>{visibleHikes.length} {visibleHikes.length === 1 ? "hike" : "hikes"}</span>
+                </div>
+                {hikeActionError && (
+                  <section className="my-bookings-message" role="alert">{hikeActionError}</section>
+                )}
+                {visibleHikes.map((hike) => {
+                  const routeDescription = hike.description ?? hike.route_description;
+                  const points = Array.isArray(hike.points) ? hike.points : [];
+                  const cancelled = hike.arrived && wasCancelledBeforeDeparture(hike);
+                  return (
+                    <article className="my-booking-card registered-hike-card" key={hike.id}>
+                      <div className="registered-hike-main">
+                        <div className="registered-hike-heading">
+                          <div>
+                            <span className="my-booking-label">HIKE {hasValue(hike.id) ? `#${hike.id}` : "REGISTRATION"}</span>
+                            <h3>{hike.name || "Mountain hike"}</h3>
                           </div>
-                        </section>
+                          <span className={`registered-hike-status ${
+                            hike.arrived ? (cancelled ? "is-cancelled" : "is-arrived") : "is-planned"
+                          }`}>
+                            {hike.arrived ? (cancelled ? "Cancelled" : "Completed") : "Planned"}
+                          </span>
+                        </div>
+                        <p className="registered-hike-destination">Destination <strong>{hike.destination_name || "—"}</strong></p>
+                        {routeDescription && <p className="registered-hike-route">{routeDescription}</p>}
+                        <div className="registered-hike-times">
+                          <div><span className="my-booking-label">DEPARTURE</span><strong>{formatHutDateTime(hike.start_time)}</strong></div>
+                          <div><span className="my-booking-label">EXPECTED RETURN</span><strong>{formatHutDateTime(hike.expected_arrival)}</strong></div>
+                        </div>
+                        {points.length > 0 && <div className="registered-hike-points">
+                          <span className="my-booking-label">PASSAGE POINTS</span>
+                          <div>{points.map((point) => <span key={point.id}>{point.name}</span>)}</div>
+                        </div>}
+                      </div>
+                      {!hike.arrived && (
+                        <div className="registered-hike-actions">
+                          <button
+                            type="button"
+                            className="my-bookings-primary-link registered-hike-complete-button"
+                            onClick={() => handleSafeArrival(hike)}
+                            disabled={completingHikeId === hike.id}
+                          >
+                            {completingHikeId === hike.id ? "Saving…" : "Hike completed"}
+                          </button>
+                        </div>
                       )}
-                    </div>
-
-                    <div className="my-booking-actions">
-                      <button
-                        type="button"
-                        className="my-bookings-secondary-button"
-                        onClick={() => navigate("/my-bookings/edit", { state: { booking } })}
-                      >
-                        Edit booking
-                      </button>
-                      <Link
-                        className="my-bookings-danger-button"
-                        to={`/cancel-booking/${booking.id}`}
-                        aria-label={`Review cancellation for booking ${booking.id}`}
-                      >
-                        Cancel booking
-                      </Link>
-                    </div>
-                  </article>
-                );
-              })}
-            </section>
-          ) : null}
+                    </article>
+                  );
+                })}
+                {activeView === "hikes" && (
+                  <div className="registered-hike-add">
+                    <Link className="my-bookings-primary-link" to="/register-hike">Register another hike</Link>
+                  </div>
+                )}
+              </section>
+            ) : null}
+          </div>
         </div>
       </main>
     </div>
