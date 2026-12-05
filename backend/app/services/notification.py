@@ -29,6 +29,23 @@ logger = logging.getLogger(__name__)
 SMTP_TIMEOUT_SECONDS = 10
 
 
+def _tls_context() -> ssl.SSLContext:
+    # TD: explicit verification of the SMTP server certificate and hostname (Sonar python:S4830)
+    context = ssl.create_default_context()
+    context.check_hostname = True
+    context.verify_mode = ssl.CERT_REQUIRED
+    return context
+
+
+def _send(message: EmailMessage) -> None:
+    # apre la connessione SMTP e invia; le eccezioni le gestisce chi chiama
+    with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS) as smtp:
+        if SMTP_USERNAME:  # a real provider; a local Mailpit needs neither TLS nor login
+            smtp.starttls(context=_tls_context())
+            smtp.login(SMTP_USERNAME, SMTP_PASSWORD)
+        smtp.send_message(message)
+
+
 @dataclass(frozen=True)
 class BookingConfirmation:
     # plain data, so the background task doesn't depend on the request's db session
@@ -111,11 +128,7 @@ def send_booking_confirmation(confirmation: BookingConfirmation) -> None:
             message.add_alternative(render_html(confirmation), subtype="html")
         except Exception:  # the design must never stop the plain-text email from being sent
             logger.exception("HTML version of %s not built: sending plain text only", confirmation.reference)
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS) as smtp:
-            if SMTP_USERNAME:  # a real provider; a local Mailpit needs neither TLS nor login
-                smtp.starttls(context=ssl.create_default_context())
-                smtp.login(SMTP_USERNAME, SMTP_PASSWORD)
-            smtp.send_message(message)
+        _send(message)
     except (smtplib.SMTPException, OSError, ValueError):  # ValueError: malformed address
         logger.exception("Confirmation %s not sent", confirmation.reference)
 
@@ -153,7 +166,7 @@ def send_pwd_reset(recipient: str, reset: ResetData) -> None:
         )
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS) as smtp:
             if SMTP_USERNAME:  # a real provider; a local Mailpit needs neither TLS nor login
-                smtp.starttls(context=ssl.create_default_context())
+                smtp.starttls(context=_tls_context())
                 smtp.login(SMTP_USERNAME, SMTP_PASSWORD)
             smtp.send_message(message)
     except (smtplib.SMTPException, OSError, ValueError):  # ValueError: malformed address
@@ -224,11 +237,7 @@ def send_account_created(account: AccountCreated) -> None:
             message.add_alternative(render_account_html(account, login_url()), subtype="html")
         except Exception:  # the design must never stop the plain-text email from being sent
             logger.exception("HTML version of the account email not built: sending plain text only")
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS) as smtp:
-            if SMTP_USERNAME:  # a real provider; a local Mailpit needs neither TLS nor login
-                smtp.starttls(context=ssl.create_default_context())
-                smtp.login(SMTP_USERNAME, SMTP_PASSWORD)
-            smtp.send_message(message)
+        _send(message)
     except (smtplib.SMTPException, OSError, ValueError):  # ValueError: malformed address
         logger.exception("Account email not sent")
 
@@ -270,11 +279,7 @@ def send_booking_change(change: BookingConfirmation) -> None:
         except Exception:  # the design must never stop the plain-text email from being sent
             logger.exception("HTML version of change %s not built: sending plain text only",
                              change.reference)
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS) as smtp:
-            if SMTP_USERNAME:
-                smtp.starttls(context=ssl.create_default_context())
-                smtp.login(SMTP_USERNAME, SMTP_PASSWORD)
-            smtp.send_message(message)
+        _send(message)
     except (smtplib.SMTPException, OSError, ValueError):
         logger.exception("Change email %s not sent", change.reference)
 
@@ -304,28 +309,6 @@ def compose_cancellation_email(cancellation: BookingConfirmation) -> EmailMessag
     message["To"] = cancellation.recipient
     message.set_content("\n".join(lines))
     return message
-
-
-def send_account_created(account: AccountCreated) -> None:
-# runs after the user is committed: a failure here must not undo it, so it is only logged
-    # never log the password: anyone reading the logs could log in as the hiker
-    if not SMTP_HOST:
-        logger.warning("SMTP_HOST not set: account email not sent")
-        return
-
-    try:
-        message = compose_account_email(account)
-        try:
-            message.add_alternative(render_account_html(account, login_url()), subtype="html")
-        except Exception:  # the design must never stop the plain-text email from being sent
-            logger.exception("HTML version of the account email not built: sending plain text only")
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS) as smtp:
-            if SMTP_USERNAME:  # a real provider; a local Mailpit needs neither TLS nor login
-                smtp.starttls(context=ssl.create_default_context())
-                smtp.login(SMTP_USERNAME, SMTP_PASSWORD)
-            smtp.send_message(message)
-    except (smtplib.SMTPException, OSError, ValueError):  # ValueError: malformed address
-        logger.exception("Account email not sent")
         
         
 def send_booking_cancellation(cancellation: BookingConfirmation) -> None:
@@ -340,10 +323,6 @@ def send_booking_cancellation(cancellation: BookingConfirmation) -> None:
         except Exception:  # the design must never stop the plain-text email from being sent
             logger.exception("HTML version of cancellation %s not built: sending plain text only",
                              cancellation.reference)
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS) as smtp:
-            if SMTP_USERNAME:  # a real provider; a local Mailpit needs neither TLS nor login
-                smtp.starttls(context=ssl.create_default_context())
-                smtp.login(SMTP_USERNAME, SMTP_PASSWORD)
-            smtp.send_message(message)
+        _send(message)
     except (smtplib.SMTPException, OSError, ValueError):  # ValueError: malformed address
         logger.exception("Cancellation email %s not sent", cancellation.reference)
