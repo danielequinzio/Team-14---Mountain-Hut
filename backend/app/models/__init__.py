@@ -10,13 +10,14 @@ from app.models.booking import (
     TableSeats,
 )
 from app.models.booking_requirement import BookingRequirement, BookingRequirementCreate
-from app.models.hike import Hike, HikeCopy, HikeCreate, HikePoint, HikePublic, Point, PointCreate, PointPublic, PopularHikeCreate, PopularHikePublic
+from app.models.hike import ActiveHikePublic, Hike, HikeCopy, HikeCreate, HikePoint, HikePublic, Point, PointCreate, PointPublic, PopularHikeCreate, PopularHikePublic
 from app.models.slot import Slot, SlotAvailability, SlotCreate, SlotDetail, SlotTable, SlotTableInfo
 from app.models.table import CopySlotRequest, SlotTablesAdd, Table, TableCreate
 from app.models.user import CurrentUser, ResetData, Roles, User, UserPublic, pwd_reset, UserBookingCreation, Guest
 
 __all__ = [
     "AvailabilityResponse",
+    "ActiveHikePublic",
     "Booking",
     "BookingCreate",
     "BookingTable",
