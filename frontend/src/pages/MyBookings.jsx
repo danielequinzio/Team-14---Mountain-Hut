@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import NavBar from "../components/NavBar";
-import { getMyBookings, getMyHikes } from "../api";
+import { getMyBookings, getMyHikes, markHikeSafeArrival } from "../api";
 import "./MyBookings.css";
 
 function formatTime(value) {
@@ -32,17 +32,32 @@ function hasValue(value) {
   return value !== undefined && value !== null && value !== "";
 }
 
+function startsInFuture(hike) {
+  const start = new Date(hike.start_time);
+  return Number.isFinite(start.getTime()) && start.getTime() > Date.now();
+}
+
+function wasCancelledBeforeDeparture(hike) {
+  return hike.cancelled === true;
+}
+
 export default function MyBookings() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeView, setActiveView] = useState(searchParams.get("view") === "hikes" ? "hikes" : "bookings");
+  const initialView = searchParams.get("view");
+  const [activeView, setActiveView] = useState(
+    initialView === "hikes" || initialView === "travel-log" ? initialView : "bookings"
+  );
   const [bookings, setBookings] = useState([]);
   const [hikes, setHikes] = useState([]);
   const [bookingsLoading, setBookingsLoading] = useState(true);
   const [hikesLoading, setHikesLoading] = useState(true);
   const [bookingsError, setBookingsError] = useState("");
   const [hikesError, setHikesError] = useState("");
+  const [completingHikeId, setCompletingHikeId] = useState(null);
+  const [hikeActionError, setHikeActionError] = useState("");
+  const [hikeActionSuccess, setHikeActionSuccess] = useState("");
 
   const loadBookings = useCallback(async () => {
     setBookingsLoading(true);
@@ -80,17 +95,54 @@ export default function MyBookings() {
   }, [loadBookings, loadHikes]);
 
   useEffect(() => {
-    setActiveView(searchParams.get("view") === "hikes" ? "hikes" : "bookings");
+    const view = searchParams.get("view");
+    setActiveView(view === "hikes" || view === "travel-log" ? view : "bookings");
   }, [searchParams]);
 
   function switchView(view) {
     setActiveView(view);
-    setSearchParams(view === "hikes" ? { view: "hikes" } : {}, { replace: false });
+    setHikeActionError("");
+    setSearchParams(view === "bookings" ? {} : { view }, { replace: false });
   }
 
-  const pageError = activeView === "hikes" ? hikesError : bookingsError;
-  const loading = activeView === "hikes" ? hikesLoading : bookingsLoading;
-  const retry = activeView === "hikes" ? loadHikes : loadBookings;
+  async function handleSafeArrival(hike) {
+    const notStarted = startsInFuture(hike);
+    const confirmation = notStarted
+      ? "This hike has not started yet. Marking it as completed will record it as cancelled. Continue?"
+      : "Confirm that you have safely returned from this hike?";
+
+    if (!window.confirm(confirmation)) return;
+
+    setCompletingHikeId(hike.id);
+    setHikeActionError("");
+    setHikeActionSuccess("");
+
+    try {
+      const updatedHike = await markHikeSafeArrival(hike.id);
+      setHikes((current) =>
+        current.map((item) => item.id === hike.id
+          ? { ...item, ...updatedHike, arrived: true }
+          : item)
+      );
+      switchView("travel-log");
+      setHikeActionSuccess(
+        updatedHike.cancelled
+          ? "Your hike was cancelled and moved to the Travel Log."
+          : "Your safe arrival was confirmed and the hike was moved to the Travel Log."
+      );
+    } catch (error) {
+      setHikeActionError(error.message || "Could not confirm the hike.");
+    } finally {
+      setCompletingHikeId(null);
+    }
+  }
+
+  const pageError = activeView === "bookings" ? bookingsError : hikesError;
+  const loading = activeView === "bookings" ? bookingsLoading : hikesLoading;
+  const retry = activeView === "bookings" ? loadBookings : loadHikes;
+  const plannedHikes = hikes.filter((hike) => !hike.arrived);
+  const travelLogHikes = hikes.filter((hike) => hike.arrived);
+  const visibleHikes = activeView === "travel-log" ? travelLogHikes : plannedHikes;
 
   return (
     <div className="app-shell">
@@ -124,7 +176,18 @@ export default function MyBookings() {
               className={`account-view-tab ${activeView === "hikes" ? "is-active" : ""}`}
               onClick={() => switchView("hikes")}
             >
-              Registered hikes <span>{hikes.length}</span>
+              Registered hikes <span>{plannedHikes.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="travel-log-tab"
+              aria-selected={activeView === "travel-log"}
+              aria-controls="account-view-panel"
+              className={`account-view-tab ${activeView === "travel-log" ? "is-active" : ""}`}
+              onClick={() => switchView("travel-log")}
+            >
+              Travel Log <span>{travelLogHikes.length}</span>
             </button>
           </div>
 
@@ -133,8 +196,16 @@ export default function MyBookings() {
               Your hike was registered successfully.
             </section>
           )}
+          {hikeActionSuccess && (
+            <section className="my-bookings-message hike-registration-success" role="status">
+              {hikeActionSuccess}
+            </section>
+          )}
 
-          <div id="account-view-panel" role="tabpanel" aria-labelledby={activeView === "hikes" ? "registered-hikes-tab" : "reserved-tables-tab"}>
+          <div id="account-view-panel" role="tabpanel" aria-labelledby={
+            activeView === "travel-log" ? "travel-log-tab"
+              : activeView === "hikes" ? "registered-hikes-tab" : "reserved-tables-tab"
+          }>
             {pageError && (
               <section className="my-bookings-message" role="alert">
                 <p>{pageError}</p>
@@ -239,22 +310,30 @@ export default function MyBookings() {
                   );
                 })}
               </section>
-            ) : !pageError && activeView === "hikes" && hikes.length === 0 ? (
+            ) : !pageError && activeView !== "bookings" && visibleHikes.length === 0 ? (
               <section className="my-bookings-empty">
-                <div className="my-bookings-empty-icon" aria-hidden="true">⌁</div>
-                <h2>No registered hikes yet</h2>
-                <p>Your planned mountain excursions will appear here after you register them.</p>
-                <Link className="my-bookings-primary-link" to="/register-hike">Register a hike</Link>
+                <div className="my-bookings-empty-icon" aria-hidden="true">{activeView === "travel-log" ? "✓" : "⌁"}</div>
+                <h2>{activeView === "travel-log" ? "No completed hikes yet" : "No registered hikes yet"}</h2>
+                <p>{activeView === "travel-log"
+                  ? "Hikes you safely complete or cancel will appear here."
+                  : "Your planned mountain excursions will appear here after you register them."}</p>
+                {activeView === "hikes" && (
+                  <Link className="my-bookings-primary-link" to="/register-hike">Register a hike</Link>
+                )}
               </section>
-            ) : !pageError && activeView === "hikes" ? (
+            ) : !pageError && activeView !== "bookings" ? (
               <section className="my-bookings-list">
                 <div className="my-bookings-list-heading">
-                  <h2>Your registered hikes</h2>
-                  <span>{hikes.length} {hikes.length === 1 ? "hike" : "hikes"}</span>
+                  <h2>{activeView === "travel-log" ? "Your travel log" : "Your registered hikes"}</h2>
+                  <span>{visibleHikes.length} {visibleHikes.length === 1 ? "hike" : "hikes"}</span>
                 </div>
-                {hikes.map((hike) => {
+                {hikeActionError && (
+                  <section className="my-bookings-message" role="alert">{hikeActionError}</section>
+                )}
+                {visibleHikes.map((hike) => {
                   const routeDescription = hike.description ?? hike.route_description;
                   const points = Array.isArray(hike.points) ? hike.points : [];
+                  const cancelled = hike.arrived && wasCancelledBeforeDeparture(hike);
                   return (
                     <article className="my-booking-card registered-hike-card" key={hike.id}>
                       <div className="registered-hike-main">
@@ -263,7 +342,11 @@ export default function MyBookings() {
                             <span className="my-booking-label">HIKE {hasValue(hike.id) ? `#${hike.id}` : "REGISTRATION"}</span>
                             <h3>{hike.name || "Mountain hike"}</h3>
                           </div>
-                          <span className={`registered-hike-status ${hike.arrived ? "is-arrived" : "is-planned"}`}>{hike.arrived ? "Arrived" : "Planned"}</span>
+                          <span className={`registered-hike-status ${
+                            hike.arrived ? (cancelled ? "is-cancelled" : "is-arrived") : "is-planned"
+                          }`}>
+                            {hike.arrived ? (cancelled ? "Cancelled" : "Completed") : "Planned"}
+                          </span>
                         </div>
                         <p className="registered-hike-destination">Destination <strong>{hike.destination_name || "—"}</strong></p>
                         {routeDescription && <p className="registered-hike-route">{routeDescription}</p>}
@@ -276,10 +359,26 @@ export default function MyBookings() {
                           <div>{points.map((point) => <span key={point.id}>{point.name}</span>)}</div>
                         </div>}
                       </div>
+                      {!hike.arrived && (
+                        <div className="registered-hike-actions">
+                          <button
+                            type="button"
+                            className="my-bookings-primary-link registered-hike-complete-button"
+                            onClick={() => handleSafeArrival(hike)}
+                            disabled={completingHikeId === hike.id}
+                          >
+                            {completingHikeId === hike.id ? "Saving…" : "Hike completed"}
+                          </button>
+                        </div>
+                      )}
                     </article>
                   );
                 })}
-                <div className="registered-hike-add"><Link className="my-bookings-primary-link" to="/register-hike">Register another hike</Link></div>
+                {activeView === "hikes" && (
+                  <div className="registered-hike-add">
+                    <Link className="my-bookings-primary-link" to="/register-hike">Register another hike</Link>
+                  </div>
+                )}
               </section>
             ) : null}
           </div>

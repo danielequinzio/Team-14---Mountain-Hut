@@ -290,6 +290,671 @@
           }
         }
       ]
+    },
+    {
+      "name": "02 - Hiker confirms safe arrival",
+      "description": "Story: as a hiker, I confirm that I arrived safely from a hike. Only the owner of a hike can confirm it; the confirmation is persisted and repeatable.",
+      "item": [
+        {
+          "name": "1. Hiker registers a new account",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Unique accounts make the scenario repeatable on the same database.",
+                  "const runId = Date.now();",
+                  "pm.collectionVariables.set(\"password\", \"password\");",
+                  "pm.collectionVariables.set(\"safeEmail\", `hiker.safe.${runId}@mail.example`);",
+                  "pm.collectionVariables.set(\"otherEmail\", `hiker.other.${runId}@mail.example`);",
+                  "",
+                  "// Future date, independent of the current time (times are interpreted as Europe/Rome by the API).",
+                  "const date = new Date();",
+                  "date.setDate(date.getDate() + 30);",
+                  "const dateString = [",
+                  "    date.getFullYear(),",
+                  "    String(date.getMonth() + 1).padStart(2, \"0\"),",
+                  "    String(date.getDate()).padStart(2, \"0\")",
+                  "].join(\"-\");",
+                  "pm.collectionVariables.set(\"safeHikeDate\", dateString);",
+                  "pm.collectionVariables.set(\"safeHikeName\", `MH safe arrival hike ${runId}`);",
+                  "pm.collectionVariables.set(\"safeHikeId\", \"\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 (account created)\", () => {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mario\",\n  \"surname\": \"Verdi\",\n  \"email\": \"{{safeEmail}}\",\n  \"mobile_number\": \"+39 23231341\",\n  \"notes\": \"\",\n  \"emergency_contact\": \"\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2. Hiker logs in",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Session cookie is set\", () => {",
+                  "    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{safeEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "3. Hiker registers a hike",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 (hike created)\", () => {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "const hike = pm.response.json();",
+                  "pm.test(\"The new hike has not been marked as arrived\", () => {",
+                  "    pm.expect(hike.id).to.be.a(\"number\");",
+                  "    pm.expect(hike.arrived).to.eql(false);",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set(\"safeHikeId\", hike.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/hike",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hike"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{safeHikeName}}\",\n  \"destination_name\": \"MH safe arrival destination\",\n  \"description\": \"Hike used to confirm a safe arrival.\",\n  \"start_time\": \"{{safeHikeDate}}T08:00:00\",\n  \"expected_arrival\": \"{{safeHikeDate}}T12:00:00\",\n  \"point_ids\": []\n}"
+            }
+          }
+        },
+        {
+          "name": "4. Hiker logs out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204\", () => {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "logout"
+              ]
+            }
+          }
+        },
+        {
+          "name": "5. Another hiker registers a new account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 (account created)\", () => {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Luca\",\n  \"surname\": \"Bianchi\",\n  \"email\": \"{{otherEmail}}\",\n  \"mobile_number\": \"+39 23231341\",\n  \"notes\": \"\",\n  \"emergency_contact\": \"\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "6. Another hiker logs in",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Session cookie is set\", () => {",
+                  "    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{otherEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "7. Another hiker cannot confirm the arrival of someone else's hike",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404 (not the hiker's hike)\", () => {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test(\"The response says the hike was not found\", () => {",
+                  "    pm.expect(pm.response.json().detail).to.eql(\"Hike not found\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hike/{{safeHikeId}}/safeArrival",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hike",
+                "{{safeHikeId}}",
+                "safeArrival"
+              ]
+            },
+            "description": "Someone else's hike looks like a missing one, so its existence is not leaked."
+          }
+        },
+        {
+          "name": "8. Another hiker logs out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204\", () => {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "logout"
+              ]
+            }
+          }
+        },
+        {
+          "name": "9. Hiker logs in again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Session cookie is set\", () => {",
+                  "    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{safeEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "10. The hike is still not arrived after the refused attempt",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const hikes = pm.response.json();",
+                  "const hike = hikes.find((h) => h.id === Number(pm.collectionVariables.get(\"safeHikeId\")));",
+                  "pm.test(\"The hike is in the hiker's hikes\", () => {",
+                  "    pm.expect(hike).to.not.be.undefined;",
+                  "});",
+                  "",
+                  "pm.test(\"The hike is not marked as arrived\", () => {",
+                  "    pm.expect(hike.arrived).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hike/mine",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hike",
+                "mine"
+              ]
+            }
+          }
+        },
+        {
+          "name": "11. Hiker confirms a safe arrival",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const hike = pm.response.json();",
+                  "",
+                  "pm.test(\"The hike is returned and marked as arrived\", () => {",
+                  "    pm.expect(hike.id).to.eql(Number(pm.collectionVariables.get(\"safeHikeId\")));",
+                  "    pm.expect(hike.name).to.eql(pm.collectionVariables.get(\"safeHikeName\"));",
+                  "    pm.expect(hike.arrived).to.eql(true);",
+                  "});",
+                  "",
+                  "pm.test(\"The planned times are unchanged\", () => {",
+                  "    pm.expect(hike.start_time).to.include(pm.collectionVariables.get(\"safeHikeDate\"));",
+                  "    pm.expect(hike.expected_arrival).to.include(pm.collectionVariables.get(\"safeHikeDate\"));",
+                  "});",
+                  "",
+                  "pm.test(\"The hike is still a hiker's hike, not a suggested one\", () => {",
+                  "    pm.expect(hike.suggested).to.eql(false);",
+                  "    pm.expect(hike.points).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hike/{{safeHikeId}}/safeArrival",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hike",
+                "{{safeHikeId}}",
+                "safeArrival"
+              ]
+            }
+          }
+        },
+        {
+          "name": "12. The arrival is persisted",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const hikes = pm.response.json();",
+                  "const hike = hikes.find((h) => h.id === Number(pm.collectionVariables.get(\"safeHikeId\")));",
+                  "pm.test(\"The hike is in the hiker's hikes\", () => {",
+                  "    pm.expect(hike).to.not.be.undefined;",
+                  "});",
+                  "",
+                  "pm.test(\"The hike is marked as arrived\", () => {",
+                  "    pm.expect(hike.arrived).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hike/mine",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hike",
+                "mine"
+              ]
+            }
+          }
+        },
+        {
+          "name": "13. Confirming the arrival again is harmless",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"The hike stays arrived\", () => {",
+                  "    pm.expect(pm.response.json().arrived).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hike/{{safeHikeId}}/safeArrival",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hike",
+                "{{safeHikeId}}",
+                "safeArrival"
+              ]
+            },
+            "description": "The endpoint sets arrived=true without checking the previous state, so repeating it is idempotent."
+          }
+        },
+        {
+          "name": "14. Confirming the arrival of a nonexistent hike is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test(\"The response says the hike was not found\", () => {",
+                  "    pm.expect(pm.response.json().detail).to.eql(\"Hike not found\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hike/999999999/safeArrival",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hike",
+                "999999999",
+                "safeArrival"
+              ]
+            }
+          }
+        },
+        {
+          "name": "15. A non-numeric hike id is rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 422 (invalid hike id)\", () => {",
+                  "    pm.response.to.have.status(422);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hike/abc/safeArrival",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hike",
+                "abc",
+                "safeArrival"
+              ]
+            }
+          }
+        },
+        {
+          "name": "16. Hiker logs out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 204\", () => {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "logout"
+              ]
+            }
+          }
+        },
+        {
+          "name": "17. Confirming the arrival without being logged in is refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401 or 403 (not authenticated)\", () => {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([401, 403]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hike/{{safeHikeId}}/safeArrival",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "hike",
+                "{{safeHikeId}}",
+                "safeArrival"
+              ]
+            },
+            "description": "Adjust the accepted status to whatever require_role returns for a missing session."
+          }
+        }
+      ]
     }
   ]
 }

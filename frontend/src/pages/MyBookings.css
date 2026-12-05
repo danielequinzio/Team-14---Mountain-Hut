@@ -500,3 +500,46 @@
   .registered-hike-heading { flex-direction: column; }
   .registered-hike-times { grid-template-columns: 1fr; gap: 14px; }
 }
+
+
+
+/* MH-22 — safe arrival and Travel Log */
+.registered-hike-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.registered-hike-complete-button {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.registered-hike-complete-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.registered-hike-status.is-cancelled {
+  color: #f0b2a9;
+  background: rgba(192, 91, 77, 0.14);
+  border: 1px solid rgba(192, 91, 77, 0.32);
+}
+
+.registered-hike-status.is-arrived {
+  color: #9bd6b4;
+  background: rgba(65, 145, 103, 0.14);
+  border: 1px solid rgba(65, 145, 103, 0.32);
+}
+
+@media (max-width: 640px) {
+  .registered-hike-actions {
+    justify-content: stretch;
+  }
+
+  .registered-hike-complete-button {
+    width: 100%;
+    text-align: center;
+  }
+}

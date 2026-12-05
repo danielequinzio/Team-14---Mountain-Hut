@@ -739,6 +739,14 @@ export function copyPopularHike({ hikeId, start_time, expected_arrival }) {
   });
 }
 
+// GET /hike/mine: all hikes registered by the logged-in hiker.
 export function getMyHikes() {
   return request("/hike/mine");
+}
+
+// POST /hike/{id}/safeArrival: mark one of the logged-in hiker's hikes as safely completed.
+export function markHikeSafeArrival(hikeId) {
+  return request(`/hike/${encodeURIComponent(hikeId)}/safeArrival`, {
+    method: "POST",
+  });
 }
