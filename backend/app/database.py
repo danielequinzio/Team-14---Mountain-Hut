@@ -23,12 +23,14 @@ SessionDep = Annotated[Session, Depends(get_session)]
 @contextmanager
 def transaction(session: Session):
     # all the writes in the block are committed together, or none of them on any error
+    committed = False
     try:
         yield
         session.commit()
-    except Exception:
-        session.rollback()
-        raise
+        committed = True
+    finally:
+        if not committed:
+            session.rollback()
 
 
 @contextmanager
@@ -36,9 +38,11 @@ def booking_transaction(session: Session):
     """Serialize SQLite booking writes before availability is read."""
     if session.get_bind().dialect.name == "sqlite":
         session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+    committed = False
     try:
         yield
         session.commit()
-    except Exception:
-        session.rollback()
-        raise
+        committed = True
+    finally:
+        if not committed:
+            session.rollback()
