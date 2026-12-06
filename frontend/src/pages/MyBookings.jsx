@@ -367,7 +367,7 @@ export default function MyBookings() {
                             onClick={() => handleSafeArrival(hike)}
                             disabled={completingHikeId === hike.id}
                           >
-                            {completingHikeId === hike.id ? "Saving…" : "Hike completed"}
+                            {completingHikeId === hike.id ? "Saving…" : "Mark as completed"}
                           </button>
                         </div>
                       )}
