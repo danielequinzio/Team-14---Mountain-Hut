@@ -31,6 +31,19 @@ function hasValue(value) {
   return value !== undefined && value !== null && value !== "";
 }
 
+// The current time at the hut as "YYYY-MM-DD HH:MM:SS" (the "sv-SE" locale writes it this way)
+function nowInHut() {
+  return new Date().toLocaleString("sv-SE", { timeZone: "Europe/Rome", hour12: false });
+}
+
+// slot_date and slot_time_start are in hut time, so they compare with nowInHut() as text.
+// A booking without a date or time is treated as not started, so it can still be managed.
+function hasStarted(booking) {
+  if (!hasValue(booking.slot_date) || !hasValue(booking.slot_time_start)) return false;
+  const start = `${String(booking.slot_date).slice(0, 10)} ${String(booking.slot_time_start).slice(0, 8)}`;
+  return nowInHut() >= start;
+}
+
 
 export default function MyBookings() {
   const navigate = useNavigate();
@@ -192,6 +205,9 @@ export default function MyBookings() {
                       )}
                     </div>
 
+                    {hasStarted(booking) ? (
+                    <p className="my-booking-actions-locked">Actions not allowed for past bookings</p>
+                    ) : (
                     <div className="my-booking-actions">
                       <button
                         type="button"
@@ -208,6 +224,7 @@ export default function MyBookings() {
                         Cancel booking
                       </Link>
                     </div>
+                    )}
                   </article>
                 );
               })}

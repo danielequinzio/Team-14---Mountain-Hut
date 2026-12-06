@@ -139,6 +139,14 @@
   gap: 10px;
 }
 
+/* shown instead of the actions once the booking's slot has started */
+.my-booking-actions-locked {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 0.92rem;
+  font-style: italic;
+}
+
 .my-bookings-primary-button,
 .my-bookings-secondary-button,
 .my-bookings-danger-button,
