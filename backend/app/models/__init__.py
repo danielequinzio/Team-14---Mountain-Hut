@@ -10,6 +10,7 @@ from app.models.booking import (
     TableSeats,
 )
 from app.models.booking_requirement import BookingRequirement, BookingRequirementCreate
+from app.models.hike import ActiveHikePublic, Hike, HikeCopy, HikeCreate, HikePoint, HikePublic, Point, PointCreate, PointPublic, PopularHikeCreate, PopularHikePublic
 from app.models.menu import Menu, MenuCreate, MenuPatch, PublicMenu, SlotMenuUpdate
 from app.models.slot import (
     CopyWeekScheduleRequest,
@@ -36,6 +37,7 @@ from app.models.user import (
 
 __all__ = [
     "AvailabilityResponse",
+    "ActiveHikePublic",
     "Booking",
     "BookingCreate",
     "BookingTable",
@@ -45,6 +47,16 @@ __all__ = [
     "BookingRequirementCreate",
     "CopyWeekScheduleRequest",
     "CurrentUser",
+    "Hike",
+    "HikeCopy",
+    "HikeCreate",
+    "HikePoint",
+    "HikePublic",
+    "Point",
+    "PointCreate",
+    "PointPublic",
+    "PopularHikeCreate",
+    "PopularHikePublic",
     "LoginRequest",
     "Menu",
     "MenuCreate",

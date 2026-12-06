@@ -12,14 +12,17 @@ from app.models import (
     Booking,
     BookingRequirement,
     BookingTable,
+    Hike,
+    HikePoint,
     Menu,
+    Point,
     Roles,
     Slot,
     SlotTable,
     Table,
     User,
 )
-from app.routers import auth, availability, menu, slot, booking, tables, user
+from app.routers import auth, availability, menu, slot, booking, hike, tables, user, point
 from app.config import CORS_ORIGINS, DATA_SEED
 from app.services.auth import hash_password
 
@@ -28,7 +31,9 @@ from app.services.auth import hash_password
 async def lifespan(app: FastAPI):
     drop_unused_salt_column()
     drop_username_unique_constraint()
+    migrate_hike_table()
     SQLModel.metadata.create_all(engine)  # creates db + table on startup
+    add_hike_description()
     add_slot_table_occupied_seats()
     add_slot_menu_id()
     add_user_profile_columns()
@@ -37,6 +42,8 @@ async def lifespan(app: FastAPI):
     # add some sample data the first time the db is created
     with Session(engine) as session:
         seeding(session)
+        seed_points(session)
+        seed_hikes(session)  # after seed_points: the hikes go through the predefined points
     yield
 
 
@@ -92,6 +99,35 @@ MENUS = [
     "Tagliatelle with porcini mushrooms, venison stew with polenta, tiramisu",
 ]
 
+POINTS = [
+    # predefined points around Sauze d'Oulx (TO), the only ones a suggested hike can use
+    "Sauze d'Oulx",
+    "Jouvenceaux",
+    "Clotes",
+    "Sportinia",
+    "Monte Genevris",
+    "Monte Triplex",
+    "Colle Basset",
+    "Monte Fraiteve",
+    "Lago Nero",
+    "Lago Laune",
+]
+
+HIKES = [
+    # name, destination, average duration in minutes, points in the order they are passed, description
+    ("Sportinia loop", "Sportinia", 180, ["Sauze d'Oulx", "Clotes", "Sportinia"],
+     "From Sauze d'Oulx to Sportinia, passing through Clotes."),
+    ("Lago Nero", "Lago Nero", 300, ["Sauze d'Oulx", "Sportinia", "Lago Nero"],
+     "From Sauze d'Oulx to the lake, passing through Sportinia."),
+    ("Monte Genevris", "Monte Genevris", 360, ["Sauze d'Oulx", "Sportinia", "Monte Genevris"],
+     "From Sauze d'Oulx to Monte Genevris, passing through Sportinia."),
+    ("Colle Basset and Monte Fraiteve", "Monte Fraiteve", 420,
+     ["Sauze d'Oulx", "Sportinia", "Colle Basset", "Monte Fraiteve"],
+     "From Sauze d'Oulx to Monte Fraiteve, passing through Sportinia and Colle Basset."),
+    ("Lago Laune", "Lago Laune", 360, ["Jouvenceaux", "Sauze d'Oulx", "Monte Triplex", "Lago Laune"],
+     "From Jouvenceaux to the lake, passing through Sauze d'Oulx and Monte Triplex."),
+]
+
 
 def week_slots(today: date) -> list[tuple[datetime, datetime]]: # pragma: no cover
     # start and end of every slot, in order, from the Monday of today's week
@@ -114,6 +150,65 @@ BOOKINGS = [
     ("paolo.bianchi", 6, 2, [(6, 2)], []),
     ("anna.rossi", 7, 4, [(8, 4)], [(False, "2 vegetarians")]),
 ]
+
+
+def migrate_hike_table(): # pragma: no cover
+    # older dbs have start_time/expected_arrival NOT NULL and no duration_minutes; sqlite can't alter
+    # a column, so the table is rebuilt keeping the hikers' hikes. The old suggested hikes (seeded with
+    # fixed times) are dropped with their points: seed_hikes adds them again with a duration
+    inspector = inspect(engine)
+    if not inspector.has_table("hike"):
+        return
+    if "duration_minutes" in {column["name"] for column in inspector.get_columns("hike")}:
+        return
+
+    columns = "id, hiker_id, name, destination_name, start_time, expected_arrival, arrived, suggested"
+    with engine.begin() as connection:
+        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        if inspector.has_table("hike_point"):
+            connection.exec_driver_sql(
+                "DELETE FROM hike_point WHERE hike_id IN (SELECT id FROM hike WHERE suggested = 1)"
+            )
+        connection.exec_driver_sql(
+            """
+            CREATE TABLE hike_new (
+                id INTEGER NOT NULL PRIMARY KEY,
+                hiker_id INTEGER REFERENCES user (id),
+                name VARCHAR NOT NULL,
+                destination_name VARCHAR NOT NULL,
+                start_time DATETIME,
+                expected_arrival DATETIME,
+                duration_minutes INTEGER,
+                arrived BOOLEAN NOT NULL,
+                suggested BOOLEAN NOT NULL,
+                CONSTRAINT ck_hike_arrival_after_start CHECK (expected_arrival > start_time),
+                CONSTRAINT ck_hike_duration_positive CHECK (duration_minutes > 0)
+            )
+            """
+        )
+        connection.exec_driver_sql(
+            f"INSERT INTO hike_new ({columns}) SELECT {columns} FROM hike WHERE suggested = 0"
+        )
+        connection.exec_driver_sql("DROP TABLE hike")
+        connection.exec_driver_sql("ALTER TABLE hike_new RENAME TO hike")
+        connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+
+
+def add_hike_description(): # pragma: no cover
+    # older dbs have no description: the column is added empty, and filled only for the seeded
+    # suggested hikes, which seed_hikes doesn't add again
+    inspector = inspect(engine)
+    if not inspector.has_table("hike"):
+        return
+    if "description" in {column["name"] for column in inspector.get_columns("hike")}:
+        return
+
+    with engine.begin() as connection:
+        connection.exec_driver_sql("ALTER TABLE hike ADD COLUMN description VARCHAR")
+        for name, _, _, _, description in HIKES:
+            connection.exec_driver_sql(
+                "UPDATE hike SET description = ? WHERE name = ? AND suggested = 1", (description, name)
+            )
 
 
 def drop_unused_salt_column(): # pragma: no cover
@@ -266,6 +361,30 @@ def add_slot_menu_id(): # pragma: no cover
         connection.exec_driver_sql('ALTER TABLE "slot" ADD COLUMN menu_id INTEGER REFERENCES menu (id)')
 
 
+def seed_points(session: Session): # pragma: no cover
+    # reference data, not sample data: added even without SEED_DATA, and also to a db created before points existed
+    if session.exec(select(Point)).first():
+        return
+    with transaction(session):
+        session.add_all([Point(name=name, predefined=True) for name in POINTS])
+
+
+def seed_hikes(session: Session): # pragma: no cover
+    # popular suggested hikes: reference data like the points, added even without SEED_DATA, only once.
+    # only suggested hikes count: hikes made through the api are never suggested
+    if session.exec(select(Hike).where(Hike.suggested == True)).first():  # noqa: E712
+        return
+    points = {point.name: point for point in session.exec(select(Point).where(Point.predefined == True))}  # noqa: E712
+    with transaction(session):
+        for name, destination, duration_minutes, stops, description in HIKES:
+            # no start/arrival: a suggested hike only says how long it takes on average
+            hike = Hike(name=name, destination_name=destination, duration_minutes=duration_minutes,
+                        description=description, suggested=True)
+            session.add(hike)
+            session.flush()  # gives the hike its id, needed by hike_point
+            session.add_all([HikePoint(hike_id=hike.id, point_id=points[stop].id) for stop in stops])
+
+
 def seeding(session: Session): # pragma: no cover
     # only when SEED_DATA is on, and only the first time the db is created
     if not DATA_SEED:
@@ -358,7 +477,8 @@ app.include_router(auth.router)
 app.include_router(booking.router)
 app.include_router(availability.router)
 app.include_router(menu.router)
-
+app.include_router(hike.router)
+app.include_router(point.router)
 app.include_router(user.router)
 
 
@@ -366,4 +486,4 @@ app.include_router(user.router)
 app.include_router(tickets.router)
 app.include_router(services.router)
 app.include_router(counters.router)
-"""
+"""
