@@ -1,7 +1,7 @@
 {
 	"info": {
 		"name": "Mountain Hut - E2E active hikes",
-		"description": "End-to-end scenario for MH-21, the staff list of active hikes (GET /hike/active), run against the real running server.\n\nThe staff, the hikers Anna and Paolo and the points of interest come from the seed, so start the server on a seeded db. For example, from the backend folder:\n\n    DATABASE_URL=sqlite:////tmp/mh_e2e.db SEED_DATA=true fastapi dev app/main.py\n\nThen run the collection in order with the Collection Runner or:\n\n    newman run MH_E2E_active_hikes.postman_collection.json\n\nWho can see the list: nobody who is not logged in (401), not a hiker (403), the employee and the warden (200).\nA hike can only be registered before it starts, and only a hike that has started is active. So the run registers two hikes that start 5 seconds from now and waits for them: the whole run takes about 12 seconds. It then checks the hiker, the destination, the route, the points and the times of each hike, that the hike of a later day and the suggested hikes are not listed, that the list is ordered by expected return, and that a hike whose expected return has passed (a late hiker) stays in the list.\n\nEvery run uses its own times and names, so it can be repeated on the same db (wait about 15 seconds between two runs, or the hikers would have overlapping hikes).\n\nNot covered here: a hike leaves the list when the hiker confirms the arrival (POST /hike/{id}/safeArrival). That route is on another branch (feature/safe-arrival): add that step once the branches are merged.\nChange `baseUrl` in the collection variables if the server is not on localhost:8000.",
+		"description": "End-to-end scenario for MH-21, the staff list of active hikes (GET /hike/active), run against the real running server.\n\nThe staff, the hikers Anna and Paolo and the points of interest come from the seed, so start the server on a seeded db. For example, from the backend folder:\n\n    DATABASE_URL=sqlite:////tmp/mh_e2e.db SEED_DATA=true fastapi dev app/main.py\n\nThen run the collection in order with the Collection Runner or:\n\n    newman run MH_E2E_active_hikes.postman_collection.json\n\nWho can see the list: nobody who is not logged in (401), not a hiker (403), the employee and the warden (200).\nA hike can only be registered before it starts, and a hike is active once it has started or starts in the next 5 minutes (the staff see it a few minutes ahead). So the run registers two hikes that start 5 seconds from now: they are listed at once, and the run then waits for them to start: the whole run takes about 12 seconds. It then checks the hiker, the destination, the route, the points and the times of each hike, that the hike of a later day and the suggested hikes are not listed, that the list is ordered by expected return, and that a hike whose expected return has passed (a late hiker) stays in the list.\n\nEvery run uses its own times and names, so it can be repeated on the same db (wait about 15 seconds between two runs, or the hikers would have overlapping hikes).\n\nNot covered here: a hike leaves the list when the hiker confirms the arrival (POST /hike/{id}/safeArrival). That route is on another branch (feature/safe-arrival): add that step once the branches are merged.\nChange `baseUrl` in the collection variables if the server is not on localhost:8000.",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"item": [
@@ -391,8 +391,8 @@
 								"type": "text/javascript",
 								"exec": [
 									"// Every run uses its own times, counted from now. A hike can only be registered before it starts,",
-									"// and only started hikes are \"active\", so both hikes start a few seconds from now and the",
-									"// requests below wait for them.",
+									"// and a hike is \"active\" once it starts in the next 5 minutes, so both hikes start a few seconds",
+									"// from now: they are listed at once, and the requests below wait for them to start.",
 									"//   Anna's hike   starts in 5 s, expected back in 10 s",
 									"//   Paolo's hike  starts in 5 s, expected back in  8 s   (so it comes first in the list)",
 									"const now = Date.now();",
@@ -648,7 +648,7 @@
 					}
 				},
 				{
-					"name": "2. Before the start the hikes are not listed",
+					"name": "2. Hikes that start in the next 5 minutes are already listed",
 					"event": [
 						{
 							"listen": "test",
@@ -663,12 +663,16 @@
 									"",
 									"const ids = pm.response.json().map((h) => h.id);",
 									"",
-									"pm.test(\"The hike of Anna has not started: it is not listed yet\", () => {",
-									"    pm.expect(ids).to.not.include(Number(v(\"hikeAId\")));",
+									"pm.test(\"The hike of Anna starts in a few seconds: it is already listed\", () => {",
+									"    pm.expect(ids).to.include(Number(v(\"hikeAId\")));",
 									"});",
 									"",
-									"pm.test(\"The hike of Paolo has not started: it is not listed yet\", () => {",
-									"    pm.expect(ids).to.not.include(Number(v(\"hikeBId\")));",
+									"pm.test(\"The hike of Paolo starts in a few seconds: it is already listed\", () => {",
+									"    pm.expect(ids).to.include(Number(v(\"hikeBId\")));",
+									"});",
+									"",
+									"pm.test(\"The hike that starts tomorrow is not listed\", () => {",
+									"    pm.expect(ids).to.not.include(Number(v(\"hikeFId\")));",
 									"});"
 								]
 							}
@@ -761,12 +765,12 @@
 									"    pm.expect(Math.abs(new Date(b.expected_arrival).getTime() - Number(v(\"expectedBMs\")))).to.be.below(1000);",
 									"});",
 									"",
-									"pm.test(\"Only hikes of hikers that have started and not arrived are listed\", () => {",
+									"pm.test(\"Only hikes of hikers that have started (or start in the next 5 minutes) and not arrived are listed\", () => {",
 									"    hikes.forEach((h) => {",
 									"        pm.expect(h.arrived, \"arrived of \" + h.id).to.eql(false);",
 									"        pm.expect(h.suggested, \"suggested of \" + h.id).to.eql(false);",
 									"        pm.expect(h.hiker_id, \"hiker of \" + h.id).to.be.a(\"number\");",
-									"        pm.expect(new Date(h.start_time).getTime(), \"start of \" + h.id).to.be.at.most(Date.now());",
+									"        pm.expect(new Date(h.start_time).getTime(), \"start of \" + h.id).to.be.at.most(Date.now() + 5 * 60 * 1000);",
 									"    });",
 									"});",
 									"",
