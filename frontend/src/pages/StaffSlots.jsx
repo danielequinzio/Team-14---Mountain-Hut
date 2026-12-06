@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import NavBar from "../components/NavBar";
-import MenuEditor from "../components/MenuEditor";
 import MenuText from "../components/MenuText";
-import { removeSlotMenu, setSlotMenu } from "../api";
+import SlotMenuField, { EMPTY_MENU_CHOICE } from "../components/SlotMenuField";
+import { getMenus, removeSlotMenu, setSlotMenu } from "../api";
 import { getSlot, listSlots, listTables } from "../staff/slotsApi";
 import {
   addDays,
@@ -16,7 +16,7 @@ import {
   summariseSlot,
   todayInHut,
 } from "../staff/slotUtils";
-import { MENU_MAX_LENGTH } from "../staff/menuFormat";
+import { menuRequest } from "../staff/menuFormat";
 import "../auth/auth.css";
 import "../staff/staff.css";
 
@@ -95,6 +95,25 @@ export default function StaffSlots() {
   function changeSlotMenu(slotId, menu) {
     setSlots((current) => current.map((slot) => (slot.id === slotId ? { ...slot, menu } : slot)));
   }
+
+  // The saved menus (GET /menus), shared by every slot card. Loaded the first time
+  // someone adds or edits a menu, not on every page visit.
+  const [menus, setMenus] = useState({ status: "idle", list: [], error: "" });
+
+  const loadMenus = useCallback(() => {
+    setMenus((current) => ({ ...current, status: "loading", error: "" }));
+    getMenus()
+      .then((list) => setMenus({ status: "ready", list: list || [], error: "" }))
+      .catch((caught) =>
+        setMenus({ status: "error", list: [], error: caught?.message || "The saved menus could not be loaded." }),
+      );
+  }, []);
+
+  const ensureMenus = useCallback(() => {
+    if (menus.status === "idle" || menus.status === "error") loadMenus();
+  }, [menus.status, loadMenus]);
+
+  const menuSource = { menus, loadMenus, ensureMenus };
 
   function changeDay(next) {
     if (next && isValidDay(next)) setDay(next);
@@ -238,7 +257,7 @@ export default function StaffSlots() {
 
             <ul className="st-slots">
               {slots.map((slot) => (
-                <SlotCard key={slot.id} slot={slot} onMenuChange={changeSlotMenu} />
+                <SlotCard key={slot.id} slot={slot} onMenuChange={changeSlotMenu} menuSource={menuSource} />
               ))}
             </ul>
           </>
@@ -248,7 +267,7 @@ export default function StaffSlots() {
   );
 }
 
-function SlotCard({ slot, onMenuChange }) {
+function SlotCard({ slot, onMenuChange, menuSource }) {
   const [open, setOpen] = useState(false);
   const panelId = `st-tables-${slot.id}`;
 
@@ -313,7 +332,7 @@ function SlotCard({ slot, onMenuChange }) {
             aria-controls={panelId}
             onClick={() => setOpen((current) => !current)}
           >
-            {open ? "Hide tables" : "Show tables"}
+            {open ? "Hide details" : "Show details"}
           </button>
 
           {open && (
@@ -340,7 +359,7 @@ function SlotCard({ slot, onMenuChange }) {
       )}
 
       {(open || slot.tables.length === 0) && (
-        <SlotMenu slot={slot} onMenuChange={onMenuChange} />
+        <SlotMenu slot={slot} onMenuChange={onMenuChange} menuSource={menuSource} />
       )}
     </li>
   );
@@ -348,16 +367,31 @@ function SlotCard({ slot, onMenuChange }) {
 
 // The menu of one slot. Staff can add, change or remove it until the slot starts;
 // after that it stays as it was. Changing it only changes this slot.
-function SlotMenu({ slot, onMenuChange }) {
+// While editing, staff can pick a saved menu or write a new one (the same field
+// as the "Define slot" form).
+function SlotMenu({ slot, onMenuChange, menuSource }) {
+  const { menus, loadMenus, ensureMenus } = menuSource;
   const [mode, setMode] = useState("view"); // view | edit | confirmRemove
-  const [text, setText] = useState("");
+  const [choice, setChoice] = useState(EMPTY_MENU_CHOICE);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null); // { tone: "error" | "ok", text }
-  const editorId = `me-slot-menu-${slot.id}`;
   const canChange = new Date(slot.start).getTime() > Date.now();
 
+  // "Use a saved menu" opened before the list arrived: select the first one once it does
+  useEffect(() => {
+    if (mode === "edit" && choice.mode === "saved" && !choice.sourceMenuId && menus.list.length > 0) {
+      setChoice((current) => ({ ...current, sourceMenuId: menus.list[0].id }));
+    }
+  }, [mode, choice.mode, choice.sourceMenuId, menus.list]);
+
   function startEdit() {
-    setText(slot.menu ?? "");
+    ensureMenus();
+    // a slot with a menu starts from its text; a slot without one starts from the saved menus
+    setChoice(
+      slot.menu
+        ? { ...EMPTY_MENU_CHOICE, mode: "new", text: slot.menu }
+        : { ...EMPTY_MENU_CHOICE, mode: "saved", sourceMenuId: menus.list[0]?.id ?? "" },
+    );
     setMessage(null);
     setMode("edit");
   }
@@ -368,16 +402,20 @@ function SlotMenu({ slot, onMenuChange }) {
   }
 
   async function save() {
-    const trimmed = text.trim();
-    if (!trimmed) {
-      setMessage({ tone: "error", text: "Write the menu first, or cancel." });
+    const request = menuRequest(choice);
+    if (request.error) {
+      setMessage({ tone: "error", text: request.error });
       return;
     }
     setBusy(true);
     setMessage(null);
     try {
-      const saved = await setSlotMenu(slot.id, { textMenu: trimmed });
-      onMenuChange(slot.id, saved?.text_menu ?? trimmed);
+      const saved = await setSlotMenu(slot.id, request.payload);
+      const chosen = menus.list.find((menu) => String(menu.id) === String(choice.sourceMenuId));
+      const shown = choice.mode === "saved" ? chosen?.text_menu : choice.text.trim();
+      onMenuChange(slot.id, saved?.text_menu ?? shown ?? null);
+      // a menu saved as reusable must appear in the list of the other cards too
+      if (request.payload.predefined) loadMenus();
       setMode("view");
       setMessage({ tone: "ok", text: "Menu saved for this slot." });
     } catch (caught) {
@@ -409,7 +447,15 @@ function SlotMenu({ slot, onMenuChange }) {
 
       {mode === "edit" ? (
         <div className="me-slot-edit">
-          <MenuEditor id={editorId} value={text} onChange={setText} label="Menu for this slot" disabled={busy} maxLength={MENU_MAX_LENGTH} />
+          <SlotMenuField
+            idPrefix={`st-slot-menu-${slot.id}`}
+            hideNone
+            value={choice}
+            onChange={setChoice}
+            menus={menus}
+            onReload={loadMenus}
+            disabled={busy}
+          />
           <p className="me-note">Only this slot changes. Other slots that use the same menu keep theirs.</p>
           <div className="me-slot-actions">
             <button type="button" className="me-btn me-btn--primary" onClick={save} disabled={busy}>
