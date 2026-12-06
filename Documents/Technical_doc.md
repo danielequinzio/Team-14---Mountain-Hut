@@ -12,11 +12,11 @@
   - [Architecture](#architecture)
   - [Tech stack](#tech-stack)
   - [Backend structure](#backend-structure)
-  - [Database](#database): [`user`](#user), [`table`](#table), [`slot`](#slot), [`slot_table`](#slot_table), [`booking`](#booking), [`booking_table`](#booking_table), [`booking_requirement`](#booking_requirement), [`pwd_reset`](#pwd_reset)
+  - [Database](#database): [`user`](#user), [`table`](#table), [`menu`](#menu), [`slot`](#slot), [`slot_table`](#slot_table), [`booking`](#booking), [`booking_table`](#booking_table), [`booking_requirement`](#booking_requirement), [`pwd_reset`](#pwd_reset), [`hike`](#hike), [`point`](#point), [`hike_point`](#hike_point)
 - [Backend EndPoint](#backend-endpoint)
   - [Authentication](#authentication)
-  - [Routes](#routes): [`GET /slot`](#get-slot), [`GET /slot/{id}`](#get-slotid), [`GET /availability`](#get-availability), [`POST /booking`](#post-booking), [`GET /booking`](#get-booking), [`PATCH /booking/{booking_id}`](#patch-bookingbooking_id), [`DELETE /booking/{booking_id}`](#delete-bookingbooking_id), [`POST /booking/hiker/{hiker_id}`](#post-bookinghikerhiker_id), [`POST /register`](#post-register), [`POST /login`](#post-login), [`POST /token`](#post-token), [`POST /logout`](#post-logout), [`GET /users/me`](#get-usersme), [`POST /auth/forgot-password`](#post-authforgot-password), [`POST /auth/reset-password`](#post-authreset-password), [`POST /auth/change-password`](#post-authchange-password), [`GET /profileCheck`](#get-profilecheck), [`POST /registerHiker`](#post-registerhiker), [`POST /registerGuest`](#post-registerguest), [`DELETE /guests/{guest_id}`](#delete-guestsguest_id), [`GET /tables`](#get-tables), [`POST /tables`](#post-tables), [`GET /slots`](#get-slots), [`GET /slots/{id}`](#get-slotsid), [`POST /slots`](#post-slots), [`POST /slots/{id}/tables`](#post-slotsidtables), [`POST /slots/{id}/copy`](#post-slotsidcopy)
-  - [Objects](#objects): [`Table`](#table-object), [`TableCreate`](#tablecreate-object), [`Slot`](#slot-object), [`SlotCreate`](#slotcreate-object), [`SlotTablesAdd`](#slottablesadd-object), [`CopySlotRequest`](#copyslotrequest-object), [`SlotAvailability`](#slotavailability-object), [`SlotDetail`](#slotdetail-object), [`SlotTableInfo`](#slottableinfo-object), [`BookingCreate`](#bookingcreate-object), [`BookingRequirementCreate`](#bookingrequirementcreate-object), [`BookingUpdate`](#bookingupdate-object), [`BookingResponse`](#bookingresponse-object), [`BookingDetails`](#bookingdetails-object), [`AvailabilityResponse`](#availabilityresponse-object), [`RegisterRequest`](#registerrequest-object), [`RegisterRequestEmployee`](#registerrequestemployee-object), [`Guest`](#guest-object), [`LoginRequest`](#loginrequest-object), [`UserPublic`](#userpublic-object), [`UserBookingCreation`](#userbookingcreation-object), [`TokenResponse`](#tokenresponse-object), [`ResetPasswordRequest`](#resetpasswordrequest-object), [`ChangePasswordRequest`](#changepasswordrequest-object)
+  - [Routes](#routes): [`GET /slot`](#get-slot), [`GET /slot/{id}`](#get-slotid), [`GET /availability`](#get-availability), [`POST /booking`](#post-booking), [`GET /booking`](#get-booking), [`PATCH /booking/{booking_id}`](#patch-bookingbooking_id), [`DELETE /booking/{booking_id}`](#delete-bookingbooking_id), [`POST /booking/hiker/{hiker_id}`](#post-bookinghikerhiker_id), [`POST /register`](#post-register), [`POST /login`](#post-login), [`POST /token`](#post-token), [`POST /logout`](#post-logout), [`GET /users/me`](#get-usersme), [`POST /auth/forgot-password`](#post-authforgot-password), [`POST /auth/reset-password`](#post-authreset-password), [`POST /auth/change-password`](#post-authchange-password), [`GET /profileCheck`](#get-profilecheck), [`POST /registerHiker`](#post-registerhiker), [`POST /registerGuest`](#post-registerguest), [`DELETE /guests/{guest_id}`](#delete-guestsguest_id), [`GET /tables`](#get-tables), [`POST /tables`](#post-tables), [`GET /menus`](#get-menus), [`GET /menus/{id}`](#get-menusid), [`POST /menus`](#post-menus), [`PATCH /menus/{id}`](#patch-menusid), [`DELETE /menus/{id}`](#delete-menusid), [`GET /slots`](#get-slots), [`GET /slots/{id}`](#get-slotsid), [`POST /slots`](#post-slots), [`POST /slots/{id}/tables`](#post-slotsidtables), [`POST /slots/{id}/copy`](#post-slotsidcopy), [`POST /slots/week/copy`](#post-slotsweekcopy), [`PUT /slots/{id}/menu`](#put-slotsidmenu), [`DELETE /slots/{id}/menu`](#delete-slotsidmenu), [`POST /hike`](#post-hike), [`GET /hike/mine`](#get-hikemine), [`GET /hike/popular`](#get-hikepopular), [`POST /hike/popular`](#post-hikepopular), [`POST /hike/popular/copy`](#post-hikepopularcopy), [`GET /hike/active`](#get-hikeactive), [`POST /hike/{hike_id}/safeArrival`](#post-hikehike_idsafearrival), [`GET /point`](#get-point), [`POST /point`](#post-point), [`POST /point/custom`](#post-pointcustom)
+  - [Objects](#objects): [`Table`](#table-object), [`TableCreate`](#tablecreate-object), [`MenuCreate`](#menucreate-object), [`MenuPatch`](#menupatch-object), [`SlotMenuUpdate`](#slotmenuupdate-object), [`PublicMenu`](#publicmenu-object), [`Slot`](#slot-object), [`SlotCreate`](#slotcreate-object), [`SlotTablesAdd`](#slottablesadd-object), [`CopySlotRequest`](#copyslotrequest-object), [`CopyWeekScheduleRequest`](#copyweekschedulerequest-object), [`SlotAvailability`](#slotavailability-object), [`SlotDetail`](#slotdetail-object), [`SlotTableInfo`](#slottableinfo-object), [`BookingCreate`](#bookingcreate-object), [`BookingRequirementCreate`](#bookingrequirementcreate-object), [`BookingUpdate`](#bookingupdate-object), [`BookingResponse`](#bookingresponse-object), [`BookingDetails`](#bookingdetails-object), [`AvailabilityResponse`](#availabilityresponse-object), [`RegisterRequest`](#registerrequest-object), [`RegisterRequestEmployee`](#registerrequestemployee-object), [`Guest`](#guest-object), [`LoginRequest`](#loginrequest-object), [`UserPublic`](#userpublic-object), [`UserBookingCreation`](#userbookingcreation-object), [`TokenResponse`](#tokenresponse-object), [`ResetPasswordRequest`](#resetpasswordrequest-object), [`ChangePasswordRequest`](#changepasswordrequest-object), [`HikeCreate`](#hikecreate-object), [`HikeCopy`](#hikecopy-object), [`PopularHikeCreate`](#popularhikecreate-object), [`HikePublic`](#hikepublic-object), [`ActiveHikePublic`](#activehikepublic-object), [`PopularHikePublic`](#popularhikepublic-object), [`PointCreate`](#pointcreate-object), [`PointPublic`](#pointpublic-object)
   - [Errors](#errors)
 
 ## Overview
@@ -104,7 +104,7 @@ app/
 
 ### Database
 
-This schema shows the database of `frontend/ui-v2`, which includes `dev`. Later user stories may change it.
+This schema shows the database of `dev` together with the tables added by the open branches: [`menu`](#menu) (`feature/menu-details`) and [`hike`](#hike), [`point`](#point), [`hike_point`](#hike_point) (`excursion`). Later user stories may change it.
 
 ```mermaid
 erDiagram
@@ -117,6 +117,10 @@ erDiagram
     SLOT_TABLE ||--o{ BOOKING_TABLE : "is used by"
     BOOKING ||--o{ BOOKING_REQUIREMENT : "has"
     USER ||--o{ PWD_RESET : "asks for"
+    MENU |o--o{ SLOT : "is served in"
+    USER |o--o{ HIKE : "registers"
+    HIKE ||--o{ HIKE_POINT : "goes through"
+    POINT ||--o{ HIKE_POINT : "is passed in"
 
     USER {
         int id PK
@@ -143,6 +147,13 @@ erDiagram
         datetime start_time
         datetime end_time
         int created_by FK
+        int menu_id FK
+    }
+    MENU {
+        int id PK
+        string text_menu
+        datetime created_at
+        bool predefined
     }
     SLOT_TABLE {
         int id PK
@@ -175,6 +186,28 @@ erDiagram
         string token_hash UK
         datetime expire_at
         bool used
+    }
+    HIKE {
+        int id PK
+        int hiker_id FK
+        string name
+        string destination_name
+        string description
+        datetime start_time
+        datetime expected_arrival
+        int duration_minutes
+        bool arrived
+        bool suggested
+    }
+    POINT {
+        int id PK
+        string name
+        bool predefined
+    }
+    HIKE_POINT {
+        int id PK
+        int hike_id FK
+        int point_id FK
     }
 ```
 
@@ -212,6 +245,17 @@ A physical table of the hut.
 | `capacity` | INTEGER | CHECK `> 0` | Total seats          |
 | `location` | VARCHAR |             | Where the table is   |
 
+#### `menu`
+
+A menu text that can be stored independently and assigned to one or more slots.
+
+| Column       | Type     | Constraints | Description                        |
+|--------------|----------|-------------|------------------------------------|
+| `id`         | INTEGER  | PK          | Menu identifier                    |
+| `text_menu`  | VARCHAR  |             | Markdown menu text                 |
+| `created_at` | DATETIME |             | Creation time                      |
+| `predefined` | BOOLEAN  |             | Whether the menu appears in the reusable preset list |
+
 #### `slot`
 
 A time window that can be booked.
@@ -222,6 +266,7 @@ A time window that can be booked.
 | `start_time` | DATETIME |                | Start of the slot         |
 | `end_time`   | DATETIME |                | End of the slot           |
 | `created_by` | INTEGER  | FK → [`user.id`](#user) | User who defined the slot |
+| `menu_id`    | INTEGER  | FK → [`menu.id`](#menu), nullable | Menu assigned to the slot |
 
 #### `slot_table`
 
@@ -297,6 +342,60 @@ An expired row keeps `used = 0`, but it is refused because of `expire_at`. SQLit
 
 `booking_requirement` and `pwd_reset` are on `dev` and `frontend/ui-v2`, not on `main`. `SQLModel.metadata.create_all` creates them at startup in an existing database too.
 
+#### `hike`
+
+An excursion. Defined in [`models/hike.py`](../backend/app/models/hike.py). The same table holds two kinds of hike:
+
+- a **hiker's hike**, registered by a hiker with [`POST /hike`](#post-hike) or [`POST /hike/popular/copy`](#post-hikepopularcopy). It has a `hiker_id`, a `start_time` and an `expected_arrival`, and `suggested = 0`.
+- a **popular (suggested) hike**, a template added by the staff with [`POST /hike/popular`](#post-hikepopular) or by the seed. It has no hiker and no times, only `duration_minutes`, and `suggested = 1`. It may only go through points of interest.
+
+| Column             | Type     | Constraints                       | Description                                                    |
+|--------------------|----------|-----------------------------------|----------------------------------------------------------------|
+| `id`               | INTEGER  | PK                                | Hike identifier                                                |
+| `hiker_id`         | INTEGER  | FK → [`user.id`](#user), nullable | The hiker who registered the hike. `NULL` for a popular hike   |
+| `name`             | VARCHAR  |                                   | Name of the hike                                               |
+| `destination_name` | VARCHAR  |                                   | Where the hike ends                                            |
+| `description`      | VARCHAR  | nullable                          | Free description. A blank description is saved as `NULL`       |
+| `start_time`       | DATETIME | nullable                          | Departure, in the hut's local time. `NULL` for a popular hike  |
+| `expected_arrival` | DATETIME | nullable, `> start_time`          | Expected arrival, in the hut's local time. `NULL` for a popular hike |
+| `duration_minutes` | INTEGER  | nullable, `> 0`                   | Average duration of a popular hike. `NULL` for a hiker's hike  |
+| `arrived`          | BOOLEAN  | default `0`                       | `1` once the hiker confirmed the safe arrival                  |
+| `suggested`        | BOOLEAN  | default `0`                       | `1` for a popular hike                                         |
+
+The two checks are named `ck_hike_arrival_after_start` and `ck_hike_duration_positive`. SQLite drops the time zone of a datetime, so every time is saved in the hut's local time (`Europe/Rome`) to keep the times of different hikes comparable.
+
+#### `point`
+
+A place a hike goes through. Defined in [`models/hike.py`](../backend/app/models/hike.py).
+
+| Column       | Type    | Constraints | Description                                                        |
+|--------------|---------|-------------|--------------------------------------------------------------------|
+| `id`         | INTEGER | PK          | Point identifier                                                   |
+| `name`       | VARCHAR |             | Name of the point                                                  |
+| `predefined` | BOOLEAN | default `0` | `1` for a point of interest added by the staff or by the seed; `0` for a hiker's custom point |
+
+The names of the points of interest are unique ignoring case. This is checked by the routes, not by the database. A custom point may have the same name as another custom point, but not the name of a point of interest.
+
+#### `hike_point`
+
+A point a hike goes through. Defined in [`models/hike.py`](../backend/app/models/hike.py).
+
+| Column     | Type    | Constraints              | Description              |
+|------------|---------|--------------------------|--------------------------|
+| `id`       | INTEGER | PK                       | Identifier               |
+| `hike_id`  | INTEGER | FK → [`hike.id`](#hike)   | The hike                 |
+| `point_id` | INTEGER | FK → [`point.id`](#point) | A point of the hike      |
+
+`(hike_id, point_id)` is UNIQUE: a point appears at most once in a hike. The order of the points of a hike is the order of the `id` of these rows, that is the order in which they were sent.
+
+**Reference data.** At startup [`main.py`](../backend/app/main.py) adds, even without `SEED_DATA`:
+
+- `seed_points`: ten points of interest around Sauze d'Oulx (Sauze d'Oulx, Jouvenceaux, Clotes, Sportinia, Monte Genevris, Monte Triplex, Colle Basset, Monte Fraiteve, Lago Nero, Lago Laune), only if the `point` table is empty.
+- `seed_hikes`: five popular hikes through those points (Sportinia loop, Lago Nero, Monte Genevris, Colle Basset and Monte Fraiteve, Lago Laune), only if there is no popular hike yet.
+
+Two migrations update an older database: `migrate_hike_table` rebuilds `hike` with nullable times and `duration_minutes` (keeping the hikers' hikes and dropping the old popular hikes, which `seed_hikes` adds again), and `add_hike_description` adds the `description` column.
+
+
 
 
 ## Backend EndPoint
@@ -339,11 +438,14 @@ Passwords are stored as Argon2 hashes in `password_hash`, never in clear text.
 
 ### Routes
 
-All the routes of the backend, defined in [`routers/slot.py`](../backend/app/routers/slot.py), [`routers/booking.py`](../backend/app/routers/booking.py), [`routers/availability.py`](../backend/app/routers/availability.py), [`routers/auth.py`](../backend/app/routers/auth.py), [`routers/tables.py`](../backend/app/routers/tables.py) and `routers/user.py`. Click a route for its details, or its errors for the list of errors it can return.
+All the routes of the backend, defined in [`routers/slot.py`](../backend/app/routers/slot.py), [`routers/menu.py`](../backend/app/routers/menu.py), [`routers/booking.py`](../backend/app/routers/booking.py), [`routers/availability.py`](../backend/app/routers/availability.py), [`routers/auth.py`](../backend/app/routers/auth.py), [`routers/tables.py`](../backend/app/routers/tables.py), [`routers/hike.py`](../backend/app/routers/hike.py), [`routers/point.py`](../backend/app/routers/point.py) and `routers/user.py`. Click a route for its details, or its errors for the list of errors it can return.
 
 Not every branch has all the routes. The last column of the table says where each route is:
 
 - **dev**: merged into `dev` (and so also in `frontend/ui-v2`)
+- **menu-details**: only on `feature/menu-details` for now (menus and the menu of a slot)
+- **repeat_week**: only on `feature/repeat_week` for now (copy of a whole week of slots)
+- **excursion**: only on `excursion` for now, which also contains `feature/active-excursions` and `feature/safe-arrival` (hikes and points)
 - **ui-v2**: only on `frontend/ui-v2` for now, which is `dev` plus the staff booking, guest and forced password change work. `routers/user.py` exists only there, and there [`GET /users/me`](#get-usersme) moves from `routers/auth.py` to `routers/user.py`.
 
 `main` has an older version of the backend, without the password and cancellation routes.
@@ -372,11 +474,29 @@ Not every branch has all the routes. The last column of the table says where eac
 | DELETE | [`/guests/{guest_id}`](#delete-guestsguest_id)            | Yes, `Employee` or `Warden` | `guest_id` in the path (int)                                            | `204` with no body                                                      | [`401`, `403`, `404`, `409`, `422`](#delete-guestsguest_id-errors)            | ui-v2  |
 | GET    | [`/tables`](#get-tables)                                  | Yes, `Employee` or `Warden` | -                                                                       | `200` list of [`Table`](#table-object)                                  | [`401`, `403`](#get-tables-errors)                                            | dev    |
 | POST   | [`/tables`](#post-tables)                                 | Yes, `Employee` or `Warden` | [`TableCreate`](#tablecreate-object) body                               | `201` [`Table`](#table-object)                                          | [`401`, `403`, `409`, `422`](#post-tables-errors)                             | dev    |
+| GET    | [`/menus`](#get-menus)                                    | Yes, `Employee` or `Warden` | -                                                                       | `200` list of [`PublicMenu`](#publicmenu-object)                        | [`401`, `403`](#get-menus-errors)                                             | menu-details |
+| GET    | [`/menus/{id}`](#get-menusid)                             | No                          | `id` in the path (int)                                                  | `200` [`PublicMenu`](#publicmenu-object)                                | [`404`, `422`](#get-menusid-errors)                                           | menu-details |
+| POST   | [`/menus`](#post-menus)                                   | Yes, `Employee` or `Warden` | [`MenuCreate`](#menucreate-object) body                                 | `201` [`PublicMenu`](#publicmenu-object)                                | [`401`, `403`, `422`](#post-menus-errors)                                     | menu-details |
+| PATCH  | [`/menus/{id}`](#patch-menusid)                           | Yes, `Employee` or `Warden` | `id` in the path, [`MenuPatch`](#menupatch-object) body                 | `200` [`PublicMenu`](#publicmenu-object)                                | [`401`, `403`, `404`, `409`, `422`](#patch-menusid-errors)                    | menu-details |
+| DELETE | [`/menus/{id}`](#delete-menusid)                          | Yes, `Employee` or `Warden` | `id` in the path (int)                                                  | `204` with no body                                                      | [`401`, `403`, `404`, `409`, `422`](#delete-menusid-errors)                   | menu-details |
 | GET    | [`/slots`](#get-slots)                                    | Yes, `Employee` or `Warden` | Optional query: `date`, `from_date`, `to_date`                          | `200` list of [`Slot`](#slot-object)                                    | [`400`, `401`, `403`, `422`](#get-slots-errors)                               | dev    |
 | GET    | [`/slots/{id}`](#get-slotsid)                             | Yes, `Employee` or `Warden` | `id` in the path (int)                                                  | `200` [`SlotDetail`](#slotdetail-object)                                | [`401`, `403`, `404`, `422`](#get-slotsid-errors)                             | dev    |
 | POST   | [`/slots`](#post-slots)                                   | Yes, `Employee` or `Warden` | [`SlotCreate`](#slotcreate-object) body                                 | `201` [`Slot`](#slot-object)                                            | [`401`, `403`, `422`](#post-slots-errors)                                     | dev    |
 | POST   | [`/slots/{id}/tables`](#post-slotsidtables)               | Yes, `Employee` or `Warden` | `id` in the path, [`SlotTablesAdd`](#slottablesadd-object) body         | `200` [`SlotDetail`](#slotdetail-object)                                | [`400`, `401`, `403`, `404`, `409`, `422`](#post-slotsidtables-errors)        | dev    |
 | POST   | [`/slots/{id}/copy`](#post-slotsidcopy)                   | Yes, `Employee` or `Warden` | `id` in the path, [`CopySlotRequest`](#copyslotrequest-object) body     | `200` [`SlotDetail`](#slotdetail-object)                                | [`400`, `401`, `403`, `404`, `409`, `422`](#post-slotsidcopy-errors)          | dev    |
+| PUT    | [`/slots/{id}/menu`](#put-slotsidmenu)                     | Yes, `Employee` or `Warden` | `id` in the path, [`SlotMenuUpdate`](#slotmenuupdate-object) body       | `200` [`PublicMenu`](#publicmenu-object)                                | [`400`, `401`, `403`, `404`, `422`](#put-slotsidmenu-errors)                  | menu-details |
+| DELETE | [`/slots/{id}/menu`](#delete-slotsidmenu)                  | Yes, `Employee` or `Warden` | `id` in the path (int)                                                  | `204` with no body                                                      | [`400`, `401`, `403`, `404`, `422`](#delete-slotsidmenu-errors)               | menu-details |
+| POST   | [`/slots/week/copy`](#post-slotsweekcopy)                 | Yes, `Employee` or `Warden` | [`CopyWeekScheduleRequest`](#copyweekschedulerequest-object) body       | `201` list of [`Slot`](#slot-object)                                    | [`400`, `401`, `403`, `409`, `422`](#post-slotsweekcopy-errors)                | repeat_week |
+| POST   | [`/hike`](#post-hike)                                     | Yes, `Hiker`                | [`HikeCreate`](#hikecreate-object) body                                 | `201` [`HikePublic`](#hikepublic-object)                                | [`401`, `403`, `404`, `409`, `422`](#post-hike-errors)                        | excursion |
+| GET    | [`/hike/mine`](#get-hikemine)                             | Yes, `Hiker`                | -                                                                       | `200` list of [`HikePublic`](#hikepublic-object)                        | [`401`, `403`](#get-hikemine-errors)                                          | excursion |
+| GET    | [`/hike/popular`](#get-hikepopular)                       | Yes, any role               | -                                                                       | `200` list of [`PopularHikePublic`](#popularhikepublic-object)          | [`401`, `403`](#get-hikepopular-errors)                                       | excursion |
+| POST   | [`/hike/popular`](#post-hikepopular)                      | Yes, `Employee` or `Warden` | [`PopularHikeCreate`](#popularhikecreate-object) body                   | `201` [`PopularHikePublic`](#popularhikepublic-object)                  | [`401`, `403`, `404`, `409`, `422`](#post-hikepopular-errors)                 | excursion |
+| POST   | [`/hike/popular/copy`](#post-hikepopularcopy)             | Yes, `Hiker`                | [`HikeCopy`](#hikecopy-object) body                                     | `201` [`HikePublic`](#hikepublic-object)                                | [`401`, `403`, `404`, `409`, `422`](#post-hikepopularcopy-errors)             | excursion |
+| GET    | [`/hike/active`](#get-hikeactive)                         | Yes, `Employee` or `Warden` | -                                                                       | `200` list of [`ActiveHikePublic`](#activehikepublic-object)            | [`401`, `403`](#get-hikeactive-errors)                                        | excursion |
+| POST   | [`/hike/{hike_id}/safeArrival`](#post-hikehike_idsafearrival) | Yes, `Hiker`            | `hike_id` in the path (int)                                             | `200` [`HikePublic`](#hikepublic-object)                                | [`401`, `403`, `404`, `422`](#post-hikehike_idsafearrival-errors)             | excursion |
+| GET    | [`/point`](#get-point)                                    | Yes, any role               | -                                                                       | `200` list of [`PointPublic`](#pointpublic-object)                      | [`401`, `403`](#get-point-errors)                                             | excursion |
+| POST   | [`/point`](#post-point)                                   | Yes, `Employee` or `Warden` | [`PointCreate`](#pointcreate-object) body                               | `201` [`PointPublic`](#pointpublic-object)                              | [`401`, `403`, `409`, `422`](#post-point-errors)                              | excursion |
+| POST   | [`/point/custom`](#post-pointcustom)                      | Yes, `Hiker`                | [`PointCreate`](#pointcreate-object) body                               | `201` [`PointPublic`](#pointpublic-object)                              | [`401`, `403`, `409`, `422`](#post-pointcustom-errors)                        | excursion |
 
 The `/slot` routes are public and are used by the hikers to choose a slot. The `/slots` routes are for the hut staff and show every slot, also the full, closed or past ones.
 
@@ -393,8 +513,25 @@ The `/slot` routes are public and are used by the hikers to choose a slot. The `
 2. Call [`GET /tables`](#get-tables) to get the `id` of the tables. Create any missing table with [`POST /tables`](#post-tables).
 3. Create the slot with [`POST /slots`](#post-slots). The new slot has no tables yet.
 4. Give the slot its tables, either by listing them with [`POST /slots/{id}/tables`](#post-slotsidtables) or by copying them from another slot with [`POST /slots/{id}/copy`](#post-slotsidcopy).
+5. Assign or edit its menu with [`PUT /slots/{id}/menu`](#put-slotsidmenu). This is only allowed before the slot starts.
+6. To repeat a complete week, call [`POST /slots/week/copy`](#post-slotsweekcopy) with dates in the source and first destination weeks, plus the number of consecutive destination weeks to generate.
 
 A slot with no tables has no free seats, so it doesn't appear in [`GET /slot`](#get-slot) and hikers can't book it.
+
+**How a hiker registers a hike**
+
+1. Log in as `Hiker`.
+2. Either follow a popular hike: call [`GET /hike/popular`](#get-hikepopular) and then [`POST /hike/popular/copy`](#post-hikepopularcopy) with its `id` and the hiker's own times.
+3. Or describe a new hike: call [`GET /point`](#get-point) for the points of interest, create any missing point with [`POST /point/custom`](#post-pointcustom), then call [`POST /hike`](#post-hike).
+4. The hike must start in the future and must not overlap another hike of the same hiker that has not ended. The hiker's hikes are listed by [`GET /hike/mine`](#get-hikemine).
+5. At the end, the hiker confirms the arrival with [`POST /hike/{hike_id}/safeArrival`](#post-hikehike_idsafearrival).
+
+**How the staff follow the hikes**
+
+1. Log in as `Employee` or `Warden`.
+2. Add points of interest with [`POST /point`](#post-point) and popular hikes through them with [`POST /hike/popular`](#post-hikepopular).
+3. Call [`GET /hike/active`](#get-hikeactive) to see the hikers who have left and not yet confirmed their arrival, the closest expected arrival first.
+
 
 **How a hiker manages their bookings**
 
@@ -687,6 +824,28 @@ Creates a table of the hut from a [`TableCreate`](#tablecreate-object) and answe
 
 The `number` must not be used by another table, or the answer is a [`409`](#post-tables-errors). The new table is not added to any slot: use [`POST /slots/{id}/tables`](#post-slotsidtables) for that.
 
+#### `GET /menus`
+
+Returns the predefined menus as a list of [`PublicMenu`](#publicmenu-object), newest first. Each result includes `is_editable`, calculated from whether any slot references that menu. Requires an employee or warden login.
+
+#### `GET /menus/{id}`
+
+Returns one [`PublicMenu`](#publicmenu-object), whether or not it is predefined or assigned to a slot. The `is_editable` response field is calculated from its current slot associations. This route is public.
+
+#### `POST /menus`
+
+Creates a menu without associating it with a slot. The body is a [`MenuCreate`](#menucreate-object); the response is `201` with the created [`PublicMenu`](#publicmenu-object). The new menu has `is_editable: true`. Set `predefined` to `true` to include it in [`GET /menus`](#get-menus).
+
+#### `PATCH /menus/{id}`
+
+Updates only the fields supplied in the [`MenuPatch`](#menupatch-object) body (`text_menu`, `predefined`). This route is allowed only while the menu is not associated with any slot. A linked menu must be changed through [`PUT /slots/{id}/menu`](#put-slotsidmenu), which applies a slot-specific copy-on-write when the text changes.
+
+The response is `200` with the updated [`PublicMenu`](#publicmenu-object), whose `is_editable` remains `true`. It returns `404` if the menu does not exist, `409` if it is assigned to any slot, and `422` for an empty patch or invalid field.
+
+#### `DELETE /menus/{id}`
+
+Deletes a menu only if it is not associated with any slot. It returns `204` with no body, `404` if the menu does not exist, or `409` if any slot refers to it.
+
 #### `GET /slots`
 
 Returns the slots as a list of [`Slot`](#slot-object), ordered by `start_time`. Unlike [`GET /slot`](#get-slot), it also returns slots that are full, closed, in the past or without tables.
@@ -719,6 +878,25 @@ The server does not check:
 - that the slot doesn't overlap another slot, or that no other slot starts at the same time. [`POST /booking`](#post-booking) finds the slot from its start, so two slots with the same start should be avoided.
 
 The new slot has no tables. Add them with [`POST /slots/{id}/tables`](#post-slotsidtables) or [`POST /slots/{id}/copy`](#post-slotsidcopy).
+
+#### `PUT /slots/{id}/menu`
+
+Assigns a menu to the slot or replaces its current menu. Only employees and wardens can call this route, and the slot must not have started.
+
+The [`SlotMenuUpdate`](#slotmenuupdate-object) body must contain at least one of `source_menu_id` or `text_menu`:
+
+- `source_menu_id` alone reuses the existing menu row for this slot; multiple slots can refer to that row;
+- `text_menu` creates a new menu with the supplied text;
+- if both are provided with text different from the source, a new menu row is created with that text; if the text is unchanged, the existing source row is reused;
+- `predefined` marks a newly created menu as reusable in [`GET /menus`](#get-menus). It does not change an existing source menu.
+
+The source menu is never modified. If a slot that shares a menu is later updated with different text, the route creates a new row for that slot only (copy-on-write), leaving other slots unchanged. If the resolved text is already assigned to the slot, the current row is returned without creating a duplicate. The response is `200` with the assigned [`PublicMenu`](#publicmenu-object).
+
+The request is rejected if the slot has started or is in the past, or if the body contains neither `source_menu_id` nor `text_menu`, a blank menu text, or text longer than 2,000 characters. See [`PUT /slots/{id}/menu` errors](#put-slotsidmenu-errors).
+
+#### `DELETE /slots/{id}/menu`
+
+Removes the menu association from this slot without deleting the menu record. The route checks that this specific slot has not started; associations of the same menu to other slots are left unchanged. If the slot has no menu, the operation is a no-op and still returns `204`.
 
 #### `POST /slots/{id}/tables`
 
@@ -755,18 +933,96 @@ The request is refused when:
 
 If the source has no tables, nothing is copied and the answer is still a `200`.
 
+#### `POST /slots/week/copy`
+
+Copies every slot in the week containing `source_week` into `number_of_weeks` consecutive weeks starting with the week containing `target_week`. Either date can be any day of its week; weeks run Monday through Sunday. The target week must be in the future and after the source week. The route answers `201` with the newly created slots and their IDs.
+
+Each copied slot keeps the same weekday, local start/end time, and assigned tables. Its seats start free, and bookings are never copied. Existing slots in each destination week are fully replaced when none of them has a booking. If any destination week contains a booking, the request fails with `409` and leaves all destination weeks unchanged. An empty source week is refused with `400`.
+
+Example request:
+
+```json
+{
+  "source_week": "2030-01-07",
+  "target_week": "2030-02-04",
+  "number_of_weeks": 4
+}
+```
+
+#### `POST /hike`
+
+Registers a new hike of the logged-in hiker. The body is a [`HikeCreate`](#hikecreate-object); the answer is `201` with the new [`HikePublic`](#hikepublic-object). `arrived` and `suggested` start as `false` and `hiker_id` is the logged-in user.
+
+The checks are done in this order, before anything is written:
+
+1. `start_time` must be in the future: a hike is registered before its departure.
+2. The hike must not overlap another hike of the same hiker. Hikes already ended (`arrived`) and popular hikes don't count. Two hikes overlap when each one starts before the other ends.
+3. Every id in `point_ids` must be an existing point. Custom points and points of interest are both accepted.
+
+The hike and its points are saved in one transaction. The points are returned in the order they were sent. `point_ids` may be missing or empty: the hike then has no points.
+
+#### `GET /hike/mine`
+
+Returns the hikes of the logged-in hiker as a list of [`HikePublic`](#hikepublic-object), newest `start_time` first. Ended hikes are included, with `arrived: true`.
+
+#### `GET /hike/popular`
+
+Returns the popular hikes as a list of [`PopularHikePublic`](#popularhikepublic-object), shortest `duration_minutes` first, then by name. Any logged-in user can call it.
+
+#### `POST /hike/popular`
+
+Adds a popular hike, a template the hikers can follow. The body is a [`PopularHikeCreate`](#popularhikecreate-object); the answer is `201` with the new [`PopularHikePublic`](#popularhikepublic-object).
+
+The name must not be used by another popular hike, ignoring case. Every id in `point_ids` must be an existing point and a point of interest (`predefined`). The hike has no hiker and no times, only `duration_minutes`.
+
+#### `POST /hike/popular/copy`
+
+The logged-in hiker follows a popular hike. The body is a [`HikeCopy`](#hikecopy-object) with the `id` of the popular hike and the hiker's own times. The answer is `201` with the new [`HikePublic`](#hikepublic-object): it has the same `name`, `destination_name`, `description` and points (in the same order) as the popular hike, with `suggested: false`.
+
+The popular hike must exist, then the times are checked as in [`POST /hike`](#post-hike): the start must be in the future and the hike must not overlap another hike of the hiker.
+
+#### `GET /hike/active`
+
+Returns the hikes in progress as a list of [`ActiveHikePublic`](#activehikepublic-object): the hikers' hikes that have started (`start_time` is not after now) and are not yet `arrived`. Each hike carries the username, name and surname of its hiker. A hike whose `expected_arrival` has already passed is still returned, so the staff can see a hiker who is late. The list is ordered by `expected_arrival`, then by `start_time`.
+
+#### `POST /hike/{hike_id}/safeArrival`
+
+The logged-in hiker confirms the safe arrival of a hike: `arrived` becomes `true` and the answer is `200` with the updated [`HikePublic`](#hikepublic-object). From then on the hike leaves [`GET /hike/active`](#get-hikeactive) and no longer counts in the overlap check.
+
+Only the hiker's own hikes can be confirmed: a hike of another hiker, or a popular hike, is answered with `404` as if it didn't exist. Calling it again on an arrived hike is not an error. The route doesn't check that the hike has started.
+
+#### `GET /point`
+
+Returns the points of interest (`predefined: true`) as a list of [`PointPublic`](#pointpublic-object), ordered by name ignoring case. Custom points are not listed. Any logged-in user can call it.
+
+#### `POST /point`
+
+The staff add a point of interest. The body is a [`PointCreate`](#pointcreate-object); the answer is `201` with the new [`PointPublic`](#pointpublic-object), always with `predefined: true`. The name must not be used by another point of interest, ignoring case.
+
+#### `POST /point/custom`
+
+A hiker adds a custom point while describing a hike. The body is a [`PointCreate`](#pointcreate-object); the answer is `201` with the new [`PointPublic`](#pointpublic-object), with `predefined: false`. A custom point can't be used in a popular hike.
+
+The name must not be the name of a point of interest, ignoring case: the hiker should choose the point of interest instead. Two custom points may have the same name.
+
+
 ### Objects
 
-The objects used by the routes, defined in [`models/table.py`](../backend/app/models/table.py), [`models/slot.py`](../backend/app/models/slot.py), [`models/booking.py`](../backend/app/models/booking.py), [`models/booking_requirement.py`](../backend/app/models/booking_requirement.py), [`models/auth.py`](../backend/app/models/auth.py) and [`models/user.py`](../backend/app/models/user.py):
+The objects used by the routes, defined in [`models/table.py`](../backend/app/models/table.py), [`models/menu.py`](../backend/app/models/menu.py), [`models/slot.py`](../backend/app/models/slot.py), [`models/booking.py`](../backend/app/models/booking.py), [`models/booking_requirement.py`](../backend/app/models/booking_requirement.py), [`models/auth.py`](../backend/app/models/auth.py), [`models/hike.py`](../backend/app/models/hike.py) and [`models/user.py`](../backend/app/models/user.py):
 
 | Object                                         | Used by                                      | Built from                                     |
 |------------------------------------------------|----------------------------------------------|------------------------------------------------|
 | [`Table`](#table-object)                       | Returned by [`GET /tables`](#get-tables), [`POST /tables`](#post-tables) | [`table`](#table)  |
 | [`TableCreate`](#tablecreate-object)           | Body of [`POST /tables`](#post-tables)       | -                                              |
+| [`MenuCreate`](#menucreate-object)             | Body of [`POST /menus`](#post-menus)          | -                                              |
+| [`MenuPatch`](#menupatch-object)               | Body of [`PATCH /menus/{id}`](#patch-menusid) | -                                              |
+| [`SlotMenuUpdate`](#slotmenuupdate-object)     | Body of [`PUT /slots/{id}/menu`](#put-slotsidmenu) | -                                       |
+| [`PublicMenu`](#publicmenu-object)             | Returned by menu routes                       | [`menu`](#menu)                                |
 | [`Slot`](#slot-object)                         | Returned by [`GET /slots`](#get-slots), [`POST /slots`](#post-slots) | [`slot`](#slot)        |
 | [`SlotCreate`](#slotcreate-object)             | Body of [`POST /slots`](#post-slots)         | -                                              |
 | [`SlotTablesAdd`](#slottablesadd-object)       | Body of [`POST /slots/{id}/tables`](#post-slotsidtables) | -                                  |
 | [`CopySlotRequest`](#copyslotrequest-object)   | Body of [`POST /slots/{id}/copy`](#post-slotsidcopy) | -                                      |
+| [`CopyWeekScheduleRequest`](#copyweekschedulerequest-object) | Body of [`POST /slots/week/copy`](#post-slotsweekcopy) | -                         |
 | [`SlotAvailability`](#slotavailability-object) | Returned by [`GET /slot`](#get-slot)         | [`slot`](#slot), [`slot_table`](#slot_table), [`table`](#table) |
 | [`SlotDetail`](#slotdetail-object)             | Returned by [`GET /slot/{id}`](#get-slotid), [`GET /slots/{id}`](#get-slotsid), [`POST /slots/{id}/tables`](#post-slotsidtables), [`POST /slots/{id}/copy`](#post-slotsidcopy) | [`slot`](#slot) |
 | [`SlotTableInfo`](#slottableinfo-object)       | Inside [`SlotDetail`](#slotdetail-object)    | [`slot_table`](#slot_table), [`table`](#table) |
@@ -785,8 +1041,18 @@ The objects used by the routes, defined in [`models/table.py`](../backend/app/mo
 | [`TokenResponse`](#tokenresponse-object)       | Returned by [`POST /token`](#post-token)     | The token                                      |
 | [`ResetPasswordRequest`](#resetpasswordrequest-object) | Body of [`POST /auth/reset-password`](#post-authreset-password) | -                    |
 | [`ChangePasswordRequest`](#changepasswordrequest-object) | Body of [`POST /auth/change-password`](#post-authchange-password) | -                |
+| [`HikeCreate`](#hikecreate-object)             | Body of [`POST /hike`](#post-hike)           | -                                              |
+| [`HikeCopy`](#hikecopy-object)                 | Body of [`POST /hike/popular/copy`](#post-hikepopularcopy) | -                                |
+| [`PopularHikeCreate`](#popularhikecreate-object) | Body of [`POST /hike/popular`](#post-hikepopular) | -                                         |
+| [`HikePublic`](#hikepublic-object)             | Returned by [`POST /hike`](#post-hike), [`GET /hike/mine`](#get-hikemine), [`POST /hike/popular/copy`](#post-hikepopularcopy), [`POST /hike/{hike_id}/safeArrival`](#post-hikehike_idsafearrival) | [`hike`](#hike), [`hike_point`](#hike_point), [`point`](#point) |
+| [`ActiveHikePublic`](#activehikepublic-object) | Returned by [`GET /hike/active`](#get-hikeactive) | [`hike`](#hike), [`hike_point`](#hike_point), [`point`](#point), [`user`](#user) |
+| [`PopularHikePublic`](#popularhikepublic-object) | Returned by [`GET /hike/popular`](#get-hikepopular), [`POST /hike/popular`](#post-hikepopular) | [`hike`](#hike), [`hike_point`](#hike_point), [`point`](#point) |
+| [`PointCreate`](#pointcreate-object)           | Body of [`POST /point`](#post-point), [`POST /point/custom`](#post-pointcustom) | -           |
+| [`PointPublic`](#pointpublic-object)           | Returned by the `/point` routes, inside the hike objects | [`point`](#point)                  |
 
 The routes don't use the same time zone. [`SlotAvailability`](#slotavailability-object), [`BookingCreate`](#bookingcreate-object), [`BookingUpdate`](#bookingupdate-object), [`BookingResponse`](#bookingresponse-object), [`BookingDetails`](#bookingdetails-object) and the query of [`GET /availability`](#get-availability) use the hut's local time (`Europe/Rome`). [`SlotDetail`](#slotdetail-object) and [`Slot`](#slot-object) use UTC, so the slot at `12:00:00` in `GET /slot` starts at `11:00:00Z` in `GET /slot/{id}` during winter time.
+
+The hike objects use the hut's local time: a time sent without a time zone is read as `Europe/Rome`, a time sent with a time zone is converted to it, and the times are returned without a time zone.
 
 #### `Table` object
 
@@ -826,6 +1092,51 @@ The body of [`POST /tables`](#post-tables).
 }
 ```
 
+#### `MenuCreate` object
+
+The body of [`POST /menus`](#post-menus), which creates an unassigned menu.
+
+| Field       | Type   | Description                                   |
+|-------------|--------|-----------------------------------------------|
+| `text_menu` | string | Markdown text, from 1 to 2,000 characters     |
+| `predefined` | bool  | Whether to include the menu in `GET /menus`; defaults to `false` |
+
+#### `MenuPatch` object
+
+The body of [`PATCH /menus/{id}`](#patch-menusid). Include at least one field; only supplied fields are changed.
+
+| Field       | Type           | Description                                       |
+|-------------|----------------|---------------------------------------------------|
+| `text_menu` | string or null | New Markdown text, from 1 to 2,000 characters     |
+| `predefined` | bool or null  | Whether to include the menu in `GET /menus`       |
+
+Null values are not accepted. The menu must not be associated with any slot.
+
+#### `SlotMenuUpdate` object
+
+The body of [`PUT /slots/{id}/menu`](#put-slotsidmenu). At least one of `source_menu_id` or `text_menu` is required.
+
+| Field            | Type           | Description                                             |
+|------------------|----------------|---------------------------------------------------------|
+| `source_menu_id` | int or null    | Existing menu to reuse; if set, must be greater than `0` |
+| `text_menu`      | string or null | Markdown text, from 1 to 2,000 characters               |
+| `predefined`     | bool           | Mark a newly created menu as reusable; defaults to `false` |
+
+Use `source_menu_id` alone to reuse its menu row, `text_menu` alone to create a new menu, or both to create a modified menu based on the source. When both fields are sent, `text_menu` is the complete final text, not a patch. If it equals the source text, the source row is reused; otherwise a new row is created. The `predefined` option only applies when a new row is created. Editing a shared menu for one slot uses copy-on-write.
+
+#### `PublicMenu` object
+
+The menu returned by menu routes.
+
+| Field       | Type   | Description                                      |
+|-------------|--------|--------------------------------------------------|
+| `id`        | int    | Menu identifier                                  |
+| `text_menu` | string | Markdown text                                    |
+| `predefined` | bool  | Whether this menu appears in `GET /menus`        |
+| `is_editable` | bool | Whether no slot currently references this menu   |
+
+`is_editable` is computed for each response and is not stored. It is `false` as long as any slot references the menu, including a past slot.
+
 #### `Slot` object
 
 A slot without its tables, as stored in [`slot`](#slot). Use [`GET /slots/{id}`](#get-slotsid) to see its tables.
@@ -836,6 +1147,7 @@ A slot without its tables, as stored in [`slot`](#slot). Use [`GET /slots/{id}`]
 | `start_time` | datetime | Start of the slot                              |
 | `end_time`   | datetime | End of the slot                                |
 | `created_by` | int      | Id of the [`user`](#user) who defined the slot |
+| `menu_id`    | int or null | Id of the [`menu`](#menu) assigned to the slot |
 
 ```json
 {
@@ -889,6 +1201,24 @@ The body of [`POST /slots/{id}/copy`](#post-slotsidcopy).
 ```json
 {
   "target_slot_id": 5
+}
+```
+
+#### `CopyWeekScheduleRequest` object
+
+The body of [`POST /slots/week/copy`](#post-slotsweekcopy).
+
+| Field              | Type | Description                                                    |
+|--------------------|------|----------------------------------------------------------------|
+| `source_week`       | date | Any date in the week to copy (weeks run Monday through Sunday) |
+| `target_week`       | date | Any date in the first destination week; must be future and after `source_week` |
+| `number_of_weeks`   | int  | Number of consecutive destination weeks to replace; greater than `0` |
+
+```json
+{
+  "source_week": "2030-01-07",
+  "target_week": "2030-02-04",
+  "number_of_weeks": 4
 }
 ```
 
@@ -1260,6 +1590,177 @@ The body of [`POST /auth/change-password`](#post-authchange-password).
 }
 ```
 
+#### `HikeCreate` object
+
+The body of [`POST /hike`](#post-hike).
+
+| Field              | Type             | Description                                                         |
+|--------------------|------------------|---------------------------------------------------------------------|
+| `name`             | string           | Name of the hike                                                    |
+| `destination_name` | string           | Where the hike ends                                                 |
+| `description`      | string, optional | Free description. Blank is saved as `null`                          |
+| `start_time`       | datetime         | Departure. Without a time zone it is the hut's local time           |
+| `expected_arrival` | datetime         | Expected arrival; must be after `start_time`                        |
+| `point_ids`        | list of int, optional | `id` of the points the hike goes through, in order, with no duplicates. Missing or `[]`: no points |
+
+```json
+{
+  "name": "Afternoon walk",
+  "destination_name": "Sportinia",
+  "description": "Short walk before dinner",
+  "start_time": "2030-07-10T14:00:00",
+  "expected_arrival": "2030-07-10T17:00:00",
+  "point_ids": [1, 3, 4]
+}
+```
+
+#### `HikeCopy` object
+
+The body of [`POST /hike/popular/copy`](#post-hikepopularcopy).
+
+| Field              | Type     | Description                                               |
+|--------------------|----------|-----------------------------------------------------------|
+| `hike_id`          | int      | `id` of the popular hike to follow                        |
+| `start_time`       | datetime | Departure. Without a time zone it is the hut's local time |
+| `expected_arrival` | datetime | Expected arrival; must be after `start_time`              |
+
+```json
+{
+  "hike_id": 2,
+  "start_time": "2030-07-10T08:00:00",
+  "expected_arrival": "2030-07-10T13:00:00"
+}
+```
+
+#### `PopularHikeCreate` object
+
+The body of [`POST /hike/popular`](#post-hikepopular).
+
+| Field              | Type             | Description                                                      |
+|--------------------|------------------|------------------------------------------------------------------|
+| `name`             | string           | Name of the hike, unique among popular hikes ignoring case       |
+| `destination_name` | string           | Where the hike ends                                              |
+| `description`      | string, optional | Free description. Blank is saved as `null`                       |
+| `duration_minutes` | int              | Average duration; greater than `0`                               |
+| `point_ids`        | list of int      | `id` of the points of interest, in order: at least one, no duplicates |
+
+```json
+{
+  "name": "Monte Triplex",
+  "destination_name": "Monte Triplex",
+  "description": "From Sauze d'Oulx to Monte Triplex.",
+  "duration_minutes": 240,
+  "point_ids": [1, 6]
+}
+```
+
+#### `HikePublic` object
+
+A hiker's hike, as stored in [`hike`](#hike), with its points.
+
+| Field              | Type                 | Description                                         |
+|--------------------|----------------------|-----------------------------------------------------|
+| `id`               | int                  | Hike identifier                                     |
+| `hiker_id`         | int or null          | The hiker who registered it                         |
+| `name`             | string               | Name of the hike                                    |
+| `destination_name` | string               | Where the hike ends                                 |
+| `description`      | string or null       | Free description                                    |
+| `start_time`       | datetime             | Departure, in the hut's local time                  |
+| `expected_arrival` | datetime             | Expected arrival, in the hut's local time           |
+| `arrived`          | bool                 | `true` once the safe arrival is confirmed           |
+| `suggested`        | bool                 | Always `false` for a hiker's hike                   |
+| `points`           | list of [`PointPublic`](#pointpublic-object) | The points of the hike, in order |
+
+```json
+{
+  "id": 12,
+  "hiker_id": 4,
+  "name": "Lago Nero",
+  "destination_name": "Lago Nero",
+  "description": "From Sauze d'Oulx to the lake, passing through Sportinia.",
+  "start_time": "2030-07-10T08:00:00",
+  "expected_arrival": "2030-07-10T13:00:00",
+  "arrived": false,
+  "suggested": false,
+  "points": [
+    { "id": 1, "name": "Sauze d'Oulx", "predefined": true },
+    { "id": 4, "name": "Sportinia", "predefined": true },
+    { "id": 9, "name": "Lago Nero", "predefined": true }
+  ]
+}
+```
+
+#### `ActiveHikePublic` object
+
+A hike in progress, returned by [`GET /hike/active`](#get-hikeactive). It has all the fields of [`HikePublic`](#hikepublic-object) and also:
+
+| Field            | Type   | Description             |
+|------------------|--------|-------------------------|
+| `hiker_username` | string | Username of the hiker   |
+| `hiker_name`     | string | First name of the hiker |
+| `hiker_surname`  | string | Last name of the hiker  |
+
+#### `PopularHikePublic` object
+
+A popular hike: a template with no hiker and no times.
+
+| Field              | Type           | Description                                        |
+|--------------------|----------------|----------------------------------------------------|
+| `id`               | int            | Hike identifier, used by [`HikeCopy`](#hikecopy-object) |
+| `name`             | string         | Name of the hike                                   |
+| `destination_name` | string         | Where the hike ends                                |
+| `description`      | string or null | Free description                                   |
+| `duration_minutes` | int            | Average duration                                   |
+| `points`           | list of [`PointPublic`](#pointpublic-object) | The points of interest, in order |
+
+```json
+{
+  "id": 1,
+  "name": "Sportinia loop",
+  "destination_name": "Sportinia",
+  "description": "From Sauze d'Oulx to Sportinia, passing through Clotes.",
+  "duration_minutes": 180,
+  "points": [
+    { "id": 1, "name": "Sauze d'Oulx", "predefined": true },
+    { "id": 3, "name": "Clotes", "predefined": true },
+    { "id": 4, "name": "Sportinia", "predefined": true }
+  ]
+}
+```
+
+#### `PointCreate` object
+
+The body of [`POST /point`](#post-point) and [`POST /point/custom`](#post-pointcustom). Whether the point is predefined is decided by the route, not by the client.
+
+| Field  | Type   | Description                                              |
+|--------|--------|----------------------------------------------------------|
+| `name` | string | Name of the point. Spaces around it are removed; must not be blank |
+
+```json
+{
+  "name": "Colle Bourget"
+}
+```
+
+#### `PointPublic` object
+
+A point, as stored in [`point`](#point).
+
+| Field        | Type   | Description                                                    |
+|--------------|--------|----------------------------------------------------------------|
+| `id`         | int    | Point identifier, used in `point_ids`                          |
+| `name`       | string | Name of the point                                              |
+| `predefined` | bool   | `true` for a point of interest, `false` for a custom point     |
+
+```json
+{
+  "id": 4,
+  "name": "Sportinia",
+  "predefined": true
+}
+```
+
+
 ### Errors
 
 The errors each route can return, in the order they are checked: a request with several problems gets only the first error of its list.
@@ -1463,6 +1964,52 @@ An unknown email is not an error: the answer is the same `201`.
 | `422` | Automatic                     | A field is missing, `number` or `capacity` is `0` or less, or `location` is empty |
 | `409` | `Table number already exists` | Another table already has that `number`                                      |
 
+#### `GET /menus` errors
+
+| Code  | Message                    | When                                        |
+|-------|----------------------------|---------------------------------------------|
+| `401` | `Not authenticated`        | No cookie or token in the request           |
+| `401` | `Invalid or expired token` | The cookie or token is not valid            |
+| `403` | `Not enough permissions`   | The user is not an `Employee` or a `Warden` |
+
+#### `GET /menus/{id}` errors
+
+| Code  | Message          | When                   |
+|-------|------------------|------------------------|
+| `422` | Automatic        | `id` is not an integer |
+| `404` | `Menu not found` | No menu with that id   |
+
+#### `POST /menus` errors
+
+| Code  | Message                    | When                                        |
+|-------|----------------------------|---------------------------------------------|
+| `401` | `Not authenticated`        | No cookie or token in the request           |
+| `401` | `Invalid or expired token` | The cookie or token is not valid            |
+| `403` | `Not enough permissions`   | The user is not an `Employee` or a `Warden` |
+| `422` | Automatic                  | `text_menu` is missing, blank, or longer than 2,000 characters |
+
+#### `PATCH /menus/{id}` errors
+
+| Code  | Message                                   | When                                        |
+|-------|-------------------------------------------|---------------------------------------------|
+| `401` | `Not authenticated`                       | No cookie or token in the request           |
+| `401` | `Invalid or expired token`                | The cookie or token is not valid            |
+| `403` | `Not enough permissions`                  | The user is not an `Employee` or a `Warden` |
+| `422` | Automatic                                 | `id` is not an integer, or the patch is empty or contains invalid fields |
+| `404` | `Menu not found`                          | No menu with that id                        |
+| `409` | `Menu is assigned to one or more slots`   | At least one slot refers to the menu        |
+
+#### `DELETE /menus/{id}` errors
+
+| Code  | Message                                   | When                                        |
+|-------|-------------------------------------------|---------------------------------------------|
+| `401` | `Not authenticated`                       | No cookie or token in the request           |
+| `401` | `Invalid or expired token`                | The cookie or token is not valid            |
+| `403` | `Not enough permissions`                  | The user is not an `Employee` or a `Warden` |
+| `422` | Automatic                                 | `id` is not an integer                      |
+| `404` | `Menu not found`                          | No menu with that id                        |
+| `409` | `Menu is assigned to one or more slots`   | At least one slot refers to the menu        |
+
 #### `GET /slots` errors
 
 | Code  | Message                               | When                                        |
@@ -1516,6 +2063,142 @@ An unknown email is not an error: the answer is the same `201`.
 | `404` | `Source or target slot not found`                | No slot with the `id` of the path or with `target_slot_id` |
 | `400` | `Source and target slots must differ`            | `target_slot_id` is the `id` of the path                   |
 | `409` | `A table is already assigned to the target slot` | A table of the source is already in the target             |
+
+#### `PUT /slots/{id}/menu` errors
+
+| Code  | Message                                            | When                                                               |
+|-------|----------------------------------------------------|--------------------------------------------------------------------|
+| `401` | `Not authenticated`                                | No cookie or token in the request                                  |
+| `401` | `Invalid or expired token`                         | The cookie or token is not valid                                   |
+| `403` | `Not enough permissions`                           | The user is not an `Employee` or a `Warden`                        |
+| `422` | Automatic                                          | `id` is not an integer, or the body has no source or text, or text is blank or over 2,000 characters |
+| `404` | `Slot not found`                                   | No slot with that id                                               |
+| `400` | `Cannot change the menu of a started or past slot` | The slot has started or is in the past                             |
+| `404` | `Menu not found`                                   | `source_menu_id` does not identify an existing menu                |
+
+#### `DELETE /slots/{id}/menu` errors
+
+| Code  | Message                                            | When                                        |
+|-------|----------------------------------------------------|---------------------------------------------|
+| `401` | `Not authenticated`                                | No cookie or token in the request           |
+| `401` | `Invalid or expired token`                         | The cookie or token is not valid            |
+| `403` | `Not enough permissions`                           | The user is not an `Employee` or a `Warden` |
+| `422` | Automatic                                          | `id` is not an integer                      |
+| `404` | `Slot not found`                                   | No slot with that id                        |
+| `400` | `Cannot change the menu of a started or past slot` | The slot has started or is in the past      |
+
+#### `POST /slots/week/copy` errors
+
+| Code  | Message                                                       | When                                                         |
+|-------|---------------------------------------------------------------|--------------------------------------------------------------|
+| `401` | `Not authenticated`                                           | No cookie or token in the request                            |
+| `401` | `Invalid or expired token`                                    | The cookie or token is not valid                             |
+| `403` | `Not enough permissions`                                      | The user is not an `Employee` or a `Warden`                  |
+| `422` | Automatic                                                     | A request field is missing or invalid, or `number_of_weeks` is not positive |
+| `400` | `The source week has no slots`                                | No slots start in the selected source week                   |
+| `400` | `The target week must be in the future`                       | The selected destination week has already started            |
+| `400` | `The target week must be after the source week`               | The destination week is not after the source week            |
+| `409` | `A target week contains bookings and cannot be replaced`      | At least one destination week has a booking; no changes are made |
+| `409` | `The copied schedule overlaps an existing slot`               | A copied slot overlaps a slot outside the destination weeks  |
+
+#### `POST /hike` errors
+
+| Code  | Message                                            | When                                                                 |
+|-------|----------------------------------------------------|----------------------------------------------------------------------|
+| `401` | `Not authenticated`                                | No cookie or token in the request                                    |
+| `401` | `Invalid or expired token`                         | The cookie or token is not valid                                     |
+| `403` | `Not enough permissions`                           | The user is not a `Hiker`                                            |
+| `422` | Automatic                                          | A field is missing or invalid, `expected_arrival` is not after `start_time`, or `point_ids` has duplicates |
+| `422` | `The hike must be registered before its departure` | `start_time` is not in the future                                    |
+| `409` | `The hike overlaps with another hike of yours`     | The hiker has another hike, not ended, at overlapping times          |
+| `404` | `Points not found: [<ids>]`                        | Some `point_ids` are not existing points                             |
+
+#### `GET /hike/mine` errors
+
+| Code  | Message                    | When                              |
+|-------|----------------------------|-----------------------------------|
+| `401` | `Not authenticated`        | No cookie or token in the request |
+| `401` | `Invalid or expired token` | The cookie or token is not valid  |
+| `403` | `Not enough permissions`   | The user is not a `Hiker`         |
+
+#### `GET /hike/popular` errors
+
+| Code  | Message                    | When                              |
+|-------|----------------------------|-----------------------------------|
+| `401` | `Not authenticated`        | No cookie or token in the request |
+| `401` | `Invalid or expired token` | The cookie or token is not valid  |
+| `403` | `Not enough permissions`   | The role is not `Hiker`, `Employee` or `Warden` |
+
+#### `POST /hike/popular` errors
+
+| Code  | Message                                        | When                                                              |
+|-------|------------------------------------------------|-------------------------------------------------------------------|
+| `401` | `Not authenticated`                            | No cookie or token in the request                                 |
+| `401` | `Invalid or expired token`                     | The cookie or token is not valid                                  |
+| `403` | `Not enough permissions`                       | The user is not an `Employee` or a `Warden`                       |
+| `422` | Automatic                                      | A field is missing or invalid, `duration_minutes` is not positive, `point_ids` is empty or has duplicates |
+| `409` | `A popular hike with this name already exists` | Another popular hike has the same name, ignoring case             |
+| `404` | `Points not found: [<ids>]`                    | Some `point_ids` are not existing points                          |
+| `422` | `Not points of interest: [<ids>]`              | Some points are custom points                                     |
+
+#### `POST /hike/popular/copy` errors
+
+| Code  | Message                                            | When                                                         |
+|-------|----------------------------------------------------|--------------------------------------------------------------|
+| `401` | `Not authenticated`                                | No cookie or token in the request                            |
+| `401` | `Invalid or expired token`                         | The cookie or token is not valid                             |
+| `403` | `Not enough permissions`                           | The user is not a `Hiker`                                    |
+| `422` | Automatic                                          | A field is missing or invalid, or `expected_arrival` is not after `start_time` |
+| `404` | `Popular hike not found`                           | No hike with `hike_id`, or the hike is not a popular hike    |
+| `422` | `The hike must be registered before its departure` | `start_time` is not in the future                            |
+| `409` | `The hike overlaps with another hike of yours`     | The hiker has another hike, not ended, at overlapping times  |
+
+#### `GET /hike/active` errors
+
+| Code  | Message                    | When                                        |
+|-------|----------------------------|---------------------------------------------|
+| `401` | `Not authenticated`        | No cookie or token in the request           |
+| `401` | `Invalid or expired token` | The cookie or token is not valid            |
+| `403` | `Not enough permissions`   | The user is not an `Employee` or a `Warden` |
+
+#### `POST /hike/{hike_id}/safeArrival` errors
+
+| Code  | Message                    | When                                                         |
+|-------|----------------------------|--------------------------------------------------------------|
+| `401` | `Not authenticated`        | No cookie or token in the request                            |
+| `401` | `Invalid or expired token` | The cookie or token is not valid                             |
+| `403` | `Not enough permissions`   | The user is not a `Hiker`                                    |
+| `422` | Automatic                  | `hike_id` is not an integer                                  |
+| `404` | `Hike not found`           | No hike with that id belongs to the logged-in hiker          |
+
+#### `GET /point` errors
+
+| Code  | Message                    | When                              |
+|-------|----------------------------|-----------------------------------|
+| `401` | `Not authenticated`        | No cookie or token in the request |
+| `401` | `Invalid or expired token` | The cookie or token is not valid  |
+| `403` | `Not enough permissions`   | The role is not `Hiker`, `Employee` or `Warden` |
+
+#### `POST /point` errors
+
+| Code  | Message                                              | When                                                  |
+|-------|------------------------------------------------------|-------------------------------------------------------|
+| `401` | `Not authenticated`                                  | No cookie or token in the request                     |
+| `401` | `Invalid or expired token`                           | The cookie or token is not valid                      |
+| `403` | `Not enough permissions`                             | The user is not an `Employee` or a `Warden`           |
+| `422` | Automatic                                            | `name` is missing or blank                            |
+| `409` | `A point of interest with this name already exists`  | A point of interest has the same name, ignoring case  |
+
+#### `POST /point/custom` errors
+
+| Code  | Message                                                                  | When                                                 |
+|-------|--------------------------------------------------------------------------|------------------------------------------------------|
+| `401` | `Not authenticated`                                                      | No cookie or token in the request                    |
+| `401` | `Invalid or expired token`                                               | The cookie or token is not valid                     |
+| `403` | `Not enough permissions`                                                 | The user is not a `Hiker`                            |
+| `422` | Automatic                                                                | `name` is missing or blank                           |
+| `409` | `A point of interest with this name already exists: choose it instead`   | A point of interest has the same name, ignoring case |
+
 
 [Back to top](#mountain-hut)
 
