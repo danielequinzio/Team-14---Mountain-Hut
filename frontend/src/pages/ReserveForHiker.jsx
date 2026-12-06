@@ -174,7 +174,7 @@ export default function ReserveForHiker() {
 
   const dateKeys = Object.keys(availability)
     .filter((key) => availability[key].length > 0 && parseKey(key) >= today)
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
   const selectedSlots = selectedDate ? availability[selectedDate] ?? [] : [];
   const selectedSlot =
     selectedSlotIndex === "" ? null : selectedSlots[Number(selectedSlotIndex)];
