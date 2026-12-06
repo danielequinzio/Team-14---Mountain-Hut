@@ -18,7 +18,7 @@ const EMPTY_FORM = {
   emergencyContact: "",
 };
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_PATTERN = /^[^\s@]+@([^\s@.]+\.)+[^\s@.]+$/;
 
 export default function CreateHiker() {
   const navigate = useNavigate();

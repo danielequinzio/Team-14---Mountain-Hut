@@ -4,7 +4,7 @@ import AuthLayout from "../components/AuthLayout";
 import FormField from "../components/FormField";
 import { requestPasswordReset } from "../api";
 
-const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
+const EMAIL_PATTERN = /^[^\s@]+@([^\s@.]+\.)+[^\s@.]+$/;
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");

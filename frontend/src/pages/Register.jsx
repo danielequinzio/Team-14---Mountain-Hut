@@ -5,7 +5,7 @@ import { resolveAfterLogin } from "../auth/roles";
 import AuthLayout from "../components/AuthLayout";
 import FormField, { PasswordField } from "../components/FormField";
 
-const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
+const EMAIL_PATTERN = /^[^\s@]+@([^\s@.]+\.)+[^\s@.]+$/;
 const MIN_PASSWORD_LENGTH = 8; // same rule as the backend (RegisterRequest)
 
 const EMPTY_FORM = {
