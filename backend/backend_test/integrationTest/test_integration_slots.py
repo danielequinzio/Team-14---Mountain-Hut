@@ -15,13 +15,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
 from app.main import app
-from app.models import Roles, Slot, SlotTable, Table, User
+from app.models import Menu, Roles, Slot, SlotTable, Table, User
 from app.services.auth import hash_password
 
 HUT_TZ = ZoneInfo("Europe/Rome")
 URL = "/slots"
 PASSWORD = "password123"
 DAY = date(2030, 1, 10)
+PAST_DAY = date(2020, 1, 10)
 
 
 # ---------- Helpers ----------
@@ -64,6 +65,19 @@ def slot_tables(session, slot_id: int) -> dict[int, int]:
     return dict(rows)
 
 
+def add_menu(session, text_menu: str) -> int:
+    menu = Menu(text_menu=text_menu)
+    session.add(menu)
+    session.commit()
+    return menu.id
+
+
+def slot_menu_id(session, slot_id: int) -> int | None:
+    """menu_id of a slot, as stored in the db."""
+    session.expire_all()  # read what the api committed
+    return session.get(Slot, slot_id).menu_id
+
+
 def slot_payload(start: datetime, minutes: int = 90) -> dict:
     return {"start_time": start.isoformat(), "end_time": (start + timedelta(minutes=minutes)).isoformat()}
 
@@ -88,10 +102,12 @@ def as_warden_client(client, warden):
 
 @pytest.fixture
 def add_slot(session, warden):
-    """Factory: adds a slot with the given tables, optionally with seats already occupied."""
-    def _add_slot(start: datetime, table_ids=(), occupied: dict[int, int] | None = None) -> int:
+    """Factory: adds a slot with the given tables, optionally with seats already occupied and a menu."""
+    def _add_slot(start: datetime, table_ids=(), occupied: dict[int, int] | None = None,
+                  menu_id: int | None = None) -> int:
         occupied = occupied or {}
-        slot = Slot(start_time=start, end_time=start + timedelta(minutes=90), created_by=warden.id)
+        slot = Slot(start_time=start, end_time=start + timedelta(minutes=90), created_by=warden.id,
+                    menu_id=menu_id)
         session.add(slot)
         session.flush()
         session.add_all([
@@ -111,6 +127,8 @@ def add_slot(session, warden):
     ("post", URL),
     ("post", f"{URL}/1/tables"),
     ("post", f"{URL}/1/copy"),
+    ("put", f"{URL}/1/menu"),
+    ("delete", f"{URL}/1/menu"),
 ])
 def test_anonymous_user_is_rejected(client, method, path):
     assert getattr(client, method)(path).status_code == 401
@@ -147,6 +165,19 @@ def test_list_slots_ordered_by_start(as_warden_client, add_slot):
     response = as_warden_client.get(URL)
 
     assert [s["id"] for s in response.json()] == [early, late]
+
+
+def test_list_slots_returns_menu_id_or_sentinel(as_warden_client, session, add_slot):
+    menu = add_menu(session, "Barley soup")
+    without_menu = add_slot(at(DAY, 12))
+    with_menu = add_slot(at(DAY, 19), menu_id=menu)
+
+    response = as_warden_client.get(URL)
+
+    assert response.status_code == 200
+    slots = {slot["id"]: slot for slot in response.json()}
+    assert slots[without_menu]["menu_id"] == -1
+    assert slots[with_menu]["menu_id"] == menu
 
 
 def test_list_slots_by_date(as_warden_client, add_slot):
@@ -199,6 +230,27 @@ def test_get_slot_with_tables(as_warden_client, session, add_slot, warden):
     assert body["created_by"] == warden.id
     tables = {t["table_id"]: (t["seats_booked"], t["seats_free"]) for t in body["tables"]}
     assert tables == {small: (0, 2), big: (4, 2)}
+
+
+def test_get_slot_with_menu(as_warden_client, session, add_slot):
+    menu = add_menu(session, "Barley soup")
+    slot_id = add_slot(at(DAY, 12), menu_id=menu)
+
+    response = as_warden_client.get(f"{URL}/{slot_id}")
+
+    assert response.status_code == 200
+    assert response.json()["menu_id"] == menu
+    assert response.json()["text_menu"] == "Barley soup"
+
+
+def test_get_slot_without_menu(as_warden_client, add_slot):
+    slot_id = add_slot(at(DAY, 12))
+
+    response = as_warden_client.get(f"{URL}/{slot_id}")
+
+    assert response.status_code == 200
+    assert response.json()["menu_id"] is None
+    assert response.json()["text_menu"] is None
 
 
 def test_get_slot_not_found(as_warden_client):
@@ -446,8 +498,239 @@ def test_copy_table_already_in_target(as_warden_client, session, add_slot):
     assert slot_tables(session, target) == {t2: 0, t3: 0}  # t1 was not copied either
 
 
+def test_copy_menu(as_warden_client, session, add_slot):
+    t1, menu = add_table(session, 1), add_menu(session, "Barley soup")
+    source = add_slot(at(DAY, 12), [t1], menu_id=menu)
+    target = add_slot(at(DAY, 19))
+
+    response = as_warden_client.post(f"{URL}/{source}/copy", json={"target_slot_id": target})
+
+    assert response.status_code == 200
+    assert response.json()["menu_id"] == menu
+    assert response.json()["text_menu"] == "Barley soup"
+    assert slot_tables(session, target) == {t1: 0}
+    assert slot_menu_id(session, target) == menu
+    assert slot_menu_id(session, source) == menu  # the source is unchanged
+
+
+def test_copy_menu_replaces_the_target_menu(as_warden_client, session, add_slot):
+    source_menu, target_menu = add_menu(session, "Barley soup"), add_menu(session, "Polenta")
+    source = add_slot(at(DAY, 12), menu_id=source_menu)
+    target = add_slot(at(DAY, 19), menu_id=target_menu)
+
+    response = as_warden_client.post(f"{URL}/{source}/copy", json={"target_slot_id": target})
+
+    assert response.status_code == 200
+    assert response.json()["text_menu"] == "Barley soup"
+    assert slot_menu_id(session, target) == source_menu
+    assert session.get(Menu, target_menu).text_menu == "Polenta"  # the old menu is not deleted or changed
+
+
+def test_copy_without_menu_keeps_the_target_menu(as_warden_client, session, add_slot):
+    t1, menu = add_table(session, 1), add_menu(session, "Polenta")
+    source = add_slot(at(DAY, 12), [t1])
+    target = add_slot(at(DAY, 19), menu_id=menu)
+
+    response = as_warden_client.post(f"{URL}/{source}/copy", json={"target_slot_id": target})
+
+    assert response.status_code == 200
+    assert response.json()["text_menu"] == "Polenta"
+    assert slot_tables(session, target) == {t1: 0}
+    assert slot_menu_id(session, target) == menu
+
+
+def test_copy_menu_into_started_slot(as_warden_client, session, add_slot):
+    t1, menu = add_table(session, 1), add_menu(session, "Barley soup")
+    source = add_slot(at(DAY, 12), [t1], menu_id=menu)
+    target = add_slot(at(PAST_DAY, 12))
+
+    response = as_warden_client.post(f"{URL}/{source}/copy", json={"target_slot_id": target})
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Cannot change the menu of a started or past slot"}
+    assert slot_tables(session, target) == {}  # the tables are not copied either
+    assert slot_menu_id(session, target) is None
+
+
+def test_copy_menu_with_table_already_in_target(as_warden_client, session, add_slot):
+    t1 = add_table(session, 1)
+    source_menu, target_menu = add_menu(session, "Barley soup"), add_menu(session, "Polenta")
+    source = add_slot(at(DAY, 12), [t1], menu_id=source_menu)
+    target = add_slot(at(DAY, 19), [t1], menu_id=target_menu)
+
+    response = as_warden_client.post(f"{URL}/{source}/copy", json={"target_slot_id": target})
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "A table is already assigned to the target slot"}
+    assert slot_menu_id(session, target) == target_menu  # the menu was not copied either
+
+
+def test_copy_without_menu_into_started_slot(as_warden_client, session, add_slot):
+    # the start of the target only matters when there is a menu to copy
+    t1 = add_table(session, 1)
+    source = add_slot(at(DAY, 12), [t1])
+    target = add_slot(at(PAST_DAY, 12))
+
+    response = as_warden_client.post(f"{URL}/{source}/copy", json={"target_slot_id": target})
+
+    assert response.status_code == 200
+    assert slot_tables(session, target) == {t1: 0}
+    assert slot_menu_id(session, target) is None
+
+
 @pytest.mark.parametrize("target", [0, -1])
 def test_copy_invalid_target_id(as_warden_client, add_slot, target):
     source = add_slot(at(DAY, 12))
 
     assert as_warden_client.post(f"{URL}/{source}/copy", json={"target_slot_id": target}).status_code == 422
+
+
+# ---------- Tests: PUT /slots/{id}/menu ----------
+
+def test_set_menu_from_text(as_warden_client, session, add_slot):
+    slot_id = add_slot(at(DAY, 12))
+
+    response = as_warden_client.put(f"{URL}/{slot_id}/menu",
+                                    json={"text_menu": "Barley soup", "predefined": True})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["text_menu"] == "Barley soup"
+    assert body["predefined"] is True
+    assert body["is_editable"] is False     # now assigned to a slot
+    assert slot_menu_id(session, slot_id) == body["id"]
+
+
+def test_set_menu_from_source(as_warden_client, session, add_slot):
+    menu = add_menu(session, "Barley soup")
+    slot_id = add_slot(at(DAY, 12))
+
+    # an explicit null text_menu is the same as leaving it out
+    response = as_warden_client.put(f"{URL}/{slot_id}/menu",
+                                    json={"source_menu_id": menu, "text_menu": None})
+
+    assert response.status_code == 200
+    assert response.json()["id"] == menu
+    assert slot_menu_id(session, slot_id) == menu
+    assert len(session.exec(select(Menu)).all()) == 1      # reused, not copied
+
+
+def test_set_same_source_menu_again(as_warden_client, session, add_slot):
+    # a text equal to the source one still reuses the source menu
+    menu = add_menu(session, "Barley soup")
+    slot_id = add_slot(at(DAY, 12), menu_id=menu)
+
+    response = as_warden_client.put(f"{URL}/{slot_id}/menu",
+                                    json={"source_menu_id": menu, "text_menu": "Barley soup"})
+
+    assert response.status_code == 200
+    assert response.json()["id"] == menu
+    assert slot_menu_id(session, slot_id) == menu
+    assert len(session.exec(select(Menu)).all()) == 1
+
+
+def test_set_source_menu_with_changed_text(as_warden_client, session, add_slot):
+    source = add_menu(session, "Barley soup")
+    slot_id = add_slot(at(DAY, 12))
+
+    response = as_warden_client.put(f"{URL}/{slot_id}/menu",
+                                    json={"source_menu_id": source, "text_menu": "Barley soup, strudel"})
+
+    assert response.status_code == 200
+    new = response.json()["id"]
+    assert new != source
+    assert slot_menu_id(session, slot_id) == new
+    assert session.get(Menu, source).text_menu == "Barley soup"    # the source is unchanged
+
+
+def test_set_same_text_keeps_current_menu(as_warden_client, session, add_slot):
+    menu = add_menu(session, "Barley soup")
+    slot_id = add_slot(at(DAY, 12), menu_id=menu)
+
+    response = as_warden_client.put(f"{URL}/{slot_id}/menu", json={"text_menu": "Barley soup"})
+
+    assert response.status_code == 200
+    assert response.json()["id"] == menu
+    assert len(session.exec(select(Menu)).all()) == 1
+
+
+def test_set_new_text_replaces_current_menu(as_warden_client, session, add_slot):
+    old = add_menu(session, "Polenta")
+    slot_id = add_slot(at(DAY, 12), menu_id=old)
+
+    response = as_warden_client.put(f"{URL}/{slot_id}/menu", json={"text_menu": "Barley soup"})
+
+    assert response.status_code == 200
+    assert response.json()["id"] != old
+    assert slot_menu_id(session, slot_id) == response.json()["id"]
+    assert session.get(Menu, old).text_menu == "Polenta"    # the old menu is not deleted
+
+
+def test_set_menu_unknown_source(as_warden_client, session, add_slot):
+    slot_id = add_slot(at(DAY, 12))
+
+    response = as_warden_client.put(f"{URL}/{slot_id}/menu", json={"source_menu_id": 999})
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Menu not found"}
+    assert slot_menu_id(session, slot_id) is None
+
+
+@pytest.mark.parametrize("payload", [
+    {},
+    {"predefined": True},
+    {"text_menu": "   "},
+    {"text_menu": "x" * 2001},
+    {"source_menu_id": 0},
+])
+def test_set_menu_invalid_body(as_warden_client, session, add_slot, payload):
+    slot_id = add_slot(at(DAY, 12))
+
+    assert as_warden_client.put(f"{URL}/{slot_id}/menu", json=payload).status_code == 422
+    assert slot_menu_id(session, slot_id) is None
+
+
+# ---------- Tests: DELETE /slots/{id}/menu ----------
+
+def test_remove_menu(as_warden_client, session, add_slot):
+    menu = add_menu(session, "Barley soup")
+    slot_id = add_slot(at(DAY, 12), menu_id=menu)
+
+    response = as_warden_client.delete(f"{URL}/{slot_id}/menu")
+
+    assert response.status_code == 204
+    assert slot_menu_id(session, slot_id) is None
+    assert session.get(Menu, menu) is not None      # only the association is removed
+
+
+def test_remove_menu_from_slot_without_menu(as_warden_client, session, add_slot):
+    slot_id = add_slot(at(DAY, 12))
+
+    response = as_warden_client.delete(f"{URL}/{slot_id}/menu")
+
+    assert response.status_code == 204
+    assert slot_menu_id(session, slot_id) is None
+
+
+# ---------- Tests: slot errors of the menu routes ----------
+
+@pytest.mark.parametrize("method", ["put", "delete"])
+def test_slot_menu_slot_not_found(as_warden_client, method):
+    response = as_warden_client.request(method.upper(), f"{URL}/999/menu",
+                                        json={"text_menu": "Barley soup"} if method == "put" else None)
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Slot not found"}
+
+
+@pytest.mark.parametrize("method", ["put", "delete"])
+def test_slot_menu_started_slot(as_warden_client, session, add_slot, method):
+    menu = add_menu(session, "Polenta")
+    slot_id = add_slot(at(PAST_DAY, 12), menu_id=menu)
+
+    response = as_warden_client.request(method.upper(), f"{URL}/{slot_id}/menu",
+                                        json={"text_menu": "Barley soup"} if method == "put" else None)
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Cannot change the menu of a started or past slot"}
+    assert slot_menu_id(session, slot_id) == menu

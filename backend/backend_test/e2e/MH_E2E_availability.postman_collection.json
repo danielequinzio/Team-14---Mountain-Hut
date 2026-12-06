@@ -89,6 +89,30 @@
                   "pm.collectionVariables.set(\"groupSize\", groupSize);"
                 ]
               }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const slot = pm.response.json();",
+                  "pm.test(\"Slot detail exposes menu fields for the availability page\", () => {",
+                  "    pm.expect(slot).to.have.property(\"menu_id\");",
+                  "    pm.expect(slot).to.have.property(\"text_menu\");",
+                  "});",
+                  "if (slot.menu_id !== null && slot.menu_id !== undefined) {",
+                  "    pm.test(\"An assigned menu has readable text for the availability page\", () => {",
+                  "        pm.expect(slot.text_menu).to.be.a(\"string\").and.not.empty;",
+                  "    });",
+                  "    pm.collectionVariables.set(\"slotMenuId\", slot.menu_id);",
+                  "    pm.collectionVariables.set(\"slotMenuText\", slot.text_menu);",
+                  "} else {",
+                  "    pm.test(\"The selected slot has no menu assigned (menu display is correctly optional)\", () => {",
+                  "        pm.expect(slot.text_menu === null || slot.text_menu === undefined || slot.text_menu === \"\").to.eql(true);",
+                  "    });",
+                  "}"
+                ]
+              }
             }
           ],
           "request": {

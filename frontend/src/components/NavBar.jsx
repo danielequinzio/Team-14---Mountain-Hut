@@ -29,6 +29,7 @@ export default function NavBar() {
         {user?.role === ROLES.HIKER && <NavLink to="/booking">Book a table</NavLink>}
         {user?.role === ROLES.HIKER && <NavLink to="/my-bookings">My bookings</NavLink>}
         {isStaff(user) && <NavLink to="/staff/slots">Slots</NavLink>}
+        {isStaff(user) && <NavLink to="/staff/active-hikes">Active hikes</NavLink>}
       </nav>
 
       <div className="au-nav-actions">

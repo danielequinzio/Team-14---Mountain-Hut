@@ -157,6 +157,8 @@ export async function getAvailability() {
         start: toHutLocalIso(details.start_time),
         end: toHutLocalIso(details.end_time),
         availableSeats: slot.available_seats,
+        menuId: details.menu_id ?? slot.menu_id ?? null,
+        textMenu: details.text_menu ?? null,
       };
     })
   );
@@ -518,6 +520,29 @@ export async function createEmployeeSlot({ date, start, end, tables, sourceSlotI
 }
 
 // ----------------------------------
+// MENUS
+// ----------------------------------
+
+// The saved (reusable) menus, newest first. Staff only.
+export function getMenus() {
+  return request("/menus");
+}
+
+// Gives a slot its menu: a saved menu (sourceMenuId alone), or a text. A text that
+// differs from the saved menu it started from becomes a separate copy for this slot.
+export function setSlotMenu(slotId, { sourceMenuId = null, textMenu = null, predefined = false }) {
+  const body = { predefined };
+  if (sourceMenuId !== null && sourceMenuId !== undefined) body.source_menu_id = sourceMenuId;
+  if (textMenu !== null && textMenu !== undefined) body.text_menu = textMenu;
+  return request(`/slots/${slotId}/menu`, { method: "PUT", body: JSON.stringify(body) });
+}
+
+// Takes the menu away from a slot that has not started yet.
+export function removeSlotMenu(slotId) {
+  return request(`/slots/${slotId}/menu`, { method: "DELETE" });
+}
+
+// ----------------------------------
 // MY BOOKINGS
 // ----------------------------------
 
@@ -686,5 +711,71 @@ export async function cancelBooking(bookingId) {
 
   return request(`/booking/${encodeURIComponent(bookingId)}`, {
     method: "DELETE",
+  });
+}
+
+// ----------------------------------
+// HIKES (MH-20)
+// ----------------------------------
+
+// Suggested hikes are templates maintained by hut staff. A hiker can copy one
+// with their own schedule, or create a fully custom hike.
+export function getPopularHikes() {
+  return request("/hike/popular");
+}
+
+// Predefined points of interest available to hikers when planning a custom hike.
+export function getHikePoints() {
+  return request("/point");
+}
+
+export function createCustomPoint(name) {
+  return request("/point/custom", {
+    method: "POST",
+    body: JSON.stringify({ name: name.trim() }),
+  });
+}
+
+export function createHike({
+  name,
+  destination_name,
+  description,
+  start_time,
+  expected_arrival,
+  point_ids = [],
+}) {
+  return request("/hike", {
+    method: "POST",
+    body: JSON.stringify({
+      name,
+      destination_name,
+      description,
+      start_time,
+      expected_arrival,
+      point_ids,
+    }),
+  });
+}
+
+export function copyPopularHike({ hikeId, start_time, expected_arrival }) {
+  return request("/hike/popular/copy", {
+    method: "POST",
+    body: JSON.stringify({
+      hike_id: Number(hikeId),
+      start_time,
+      expected_arrival,
+    }),
+  });
+}
+
+// GET /hike/mine: all hikes registered by the logged-in hiker.
+export function getMyHikes() {
+  return request("/hike/mine");
+}
+
+// POST /hike/{id}/safeArrival: mark one of the logged-in hiker's hikes as safely completed.
+export function markHikeSafeArrival(hikeId) {
+  return request(`/hike/${encodeURIComponent(hikeId)}/safeArrival`, {
+    method: "POST",
   });
 }

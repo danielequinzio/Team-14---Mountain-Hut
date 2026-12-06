@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import MenuText from "../components/MenuText";
 import NavBar from "../components/NavBar";
 import { createBooking, getAvailability } from "../api";
 
@@ -94,6 +95,7 @@ export default function Booking() {
   const [selectedDate, setSelectedDate] = useState(null);
   const [selectedSlotIndex, setSelectedSlotIndex] = useState("");
   const [requirements, setRequirements] = useState([]);
+  const nextRequirementId = useRef(1); // a stable key (and radio group name) for each requirement
   const [partySizeInput, setPartySizeInput] = useState("1");
   const [booking, setBooking] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -280,10 +282,12 @@ export default function Booking() {
   
   function addRequirement() {
     if (remainingRequirementPeople <= 0) return;
-    
+
+    const id = nextRequirementId.current;
+    nextRequirementId.current += 1;
     setRequirements((current) => [
       ...current,
-      {people: 1, allergies: false, description: ""},
+      {id, people: 1, allergies: false, description: ""},
     ]);
   }
   
@@ -503,6 +507,22 @@ export default function Booking() {
                         );
                       })}
                     </div>
+
+                    {selectedSlot && (
+                      <section className="slot-menu" aria-labelledby="slot-menu-title">
+                        <div className="slot-menu-heading">
+                          <span className="step">MENU</span>
+                          <h3 id="slot-menu-title">Menu for this time slot</h3>
+                        </div>
+                        {selectedSlot.textMenu?.trim() ? (
+                          <MenuText text={selectedSlot.textMenu} />
+                        ) : (
+                          <p className="slot-menu-empty">
+                            No menu details are available for this time slot.
+                          </p>
+                        )}
+                      </section>
+                    )}
                   </>
               ) : (
                   <div className="empty-state">
@@ -610,7 +630,7 @@ export default function Booking() {
                 ) : (
                     <div className="requirements-list">
                       {requirements.map((requirement, index) => (
-                          <div className="requirement-card" key={index}>
+                          <div className="requirement-card" key={requirement.id}>
                             <div className="requirement-card-heading">
                               <strong>Requirement {index + 1}</strong>
                               <button
@@ -668,18 +688,34 @@ export default function Booking() {
                               />
                             </label>
                             
-                            <label className="allergy-checkbox">
-                              <input
-                                  type="checkbox"
-                                  checked={requirement.allergies}
-                                  onChange={(event) =>
-                                      updateRequirement(index, {
-                                        allergies: event.target.checked,
-                                      })
-                                  }
-                              />
-                              <span>This requirement concerns an allergy</span>
-                            </label>
+                            <div
+                                className="requirement-kind"
+                                role="radiogroup"
+                                aria-label={`Kind of requirement ${index + 1}`}
+                            >
+                              <label
+                                  className={`requirement-kind-option${requirement.allergies ? "" : " requirement-kind-option--on"}`}
+                              >
+                                <input
+                                    type="radio"
+                                    name={`requirement-kind-${requirement.id}`}
+                                    checked={!requirement.allergies}
+                                    onChange={() => updateRequirement(index, {allergies: false})}
+                                />
+                                <span>Dietary</span>
+                              </label>
+                              <label
+                                  className={`requirement-kind-option requirement-kind-option--allergy${requirement.allergies ? " requirement-kind-option--on" : ""}`}
+                              >
+                                <input
+                                    type="radio"
+                                    name={`requirement-kind-${requirement.id}`}
+                                    checked={requirement.allergies}
+                                    onChange={() => updateRequirement(index, {allergies: true})}
+                                />
+                                <span>Allergy</span>
+                              </label>
+                            </div>
                             
                             <label className="requirement-description-label">
                               Description
@@ -690,7 +726,11 @@ export default function Booking() {
                                         description: event.target.value,
                                       })
                                   }
-                                  placeholder="E.g. peanut allergy, vegetarian, vegan"
+                                  placeholder={
+                                    requirement.allergies
+                                        ? "E.g. peanuts, shellfish, gluten"
+                                        : "E.g. vegetarian, vegan, no pork"
+                                  }
                                   rows={3}
                                   maxLength={500}
                               />

@@ -1,0 +1,1996 @@
+{
+	"info": {
+		"name": "Mountain Hut - E2E repeat a weekly schedule",
+		"description": "End-to-end scenario for MH-09, repeating a weekly schedule, run against the real running server.\n\nThe warden, the tables 1 and 2 and the sample data come from the seed, so start the server on a seeded db. For example, from the backend folder:\n\n    DATABASE_URL=sqlite:////tmp/mh_e2e.db SEED_DATA=true fastapi dev app/main.py\n\nThen run the collection in order with the Collection Runner or:\n\n    newman run MH_E2E_repeat_week.postman_collection.json\n\nEvery run picks a random week between 1 and 9 years from now for its source week, creates two slots in it (a Monday lunch and a Wednesday dinner) and copies them onto the 2 weeks after it. A hiker registers with a new email each run, so the collection can be repeated on the same db.\nChange `baseUrl` in the collection variables if the server is not on localhost:8000.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "01 - Warden prepares the week to copy",
+			"item": [
+				{
+					"name": "1. Warden logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"luca.bonetti@rifugio.example\",\n  \"password\": \"warden\"\n}"
+						}
+					}
+				},
+				{
+					"name": "2. Warden looks up the tables",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const tables = pm.response.json();",
+									"const byNumber = {};",
+									"tables.forEach((t) => { byNumber[t.number] = t.id; });",
+									"",
+									"pm.test(\"Tables 1 and 2 exist (start the server on a seeded db)\", () => {",
+									"    [1, 2].forEach((n) => pm.expect(byNumber, `table ${n}`).to.have.property(String(n)));",
+									"});",
+									"",
+									"// nothing below can work without the tables",
+									"if (byNumber[1] === undefined || byNumber[2] === undefined) {",
+									"    postman.setNextRequest(null);",
+									"    return;",
+									"}",
+									"",
+									"pm.collectionVariables.set(\"hallTableIds\", JSON.stringify([byNumber[1], byNumber[2]]));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/tables",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"tables"
+							]
+						}
+					}
+				},
+				{
+					"name": "3. Warden creates the Monday lunch (12:00-13:30)",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// Every run picks its own week, a random one between 1 and 9 years from now. So it never meets",
+									"// the sample data, the slots of the other collections or the slots of an earlier run on the same db.",
+									"function ymd(d) {",
+									"    return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, \"0\"), String(d.getDate()).padStart(2, \"0\")].join(\"-\");",
+									"}",
+									"",
+									"// the hut is in Europe/Rome: +02:00 from the last Sunday of March to the last Sunday of October, else +01:00",
+									"function romeOffset(d) {",
+									"    const y = d.getFullYear();",
+									"    const lastSunday = (month) => { const last = new Date(y, month, 0); return last.getDate() - last.getDay(); };",
+									"    const md = (d.getMonth() + 1) * 100 + d.getDate();",
+									"    return md >= 300 + lastSunday(3) && md < 1000 + lastSunday(10) ? \"+02:00\" : \"+01:00\";",
+									"}",
+									"",
+									"function addDays(d, n) {",
+									"    const x = new Date(d);",
+									"    x.setDate(x.getDate() + n);",
+									"    return x;",
+									"}",
+									"",
+									"const now = new Date();",
+									"now.setHours(12, 0, 0, 0);",
+									"const weekOffset = 52 + Math.floor(Math.random() * 400);",
+									"const monday = addDays(now, -((now.getDay() + 6) % 7) + 7 * weekOffset); // Monday of the source week",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"",
+									"// the source week: a Monday lunch and a Wednesday dinner",
+									"set(\"sourceMonDate\", ymd(monday));",
+									"set(\"sourceWedDate\", ymd(addDays(monday, 2)));",
+									"set(\"sourceMonStart\", `${ymd(monday)}T12:00:00${romeOffset(monday)}`);",
+									"set(\"sourceMonEnd\", `${ymd(monday)}T13:30:00${romeOffset(monday)}`);",
+									"set(\"sourceWedStart\", `${ymd(addDays(monday, 2))}T19:30:00${romeOffset(addDays(monday, 2))}`);",
+									"set(\"sourceWedEnd\", `${ymd(addDays(monday, 2))}T21:00:00${romeOffset(addDays(monday, 2))}`);",
+									"",
+									"// any day of a week works: Friday of the source week, Thursday of the first target week",
+									"set(\"sourceDate\", ymd(addDays(monday, 4)));",
+									"set(\"target1Date\", ymd(addDays(monday, 10)));",
+									"set(\"target1MonDate\", ymd(addDays(monday, 7)));",
+									"set(\"target1WedDate\", ymd(addDays(monday, 9)));",
+									"set(\"target2Date\", ymd(addDays(monday, 17)));",
+									"set(\"target2MonDate\", ymd(addDays(monday, 14)));",
+									"set(\"target2WedDate\", ymd(addDays(monday, 16)));",
+									"set(\"target2EndDate\", ymd(addDays(monday, 20)));",
+									"",
+									"// dates for the refused requests",
+									"set(\"sameWeekDate\", ymd(addDays(monday, 1)));",
+									"set(\"earlierWeekDate\", ymd(addDays(monday, -7)));",
+									"set(\"todayDate\", ymd(now));",
+									"set(\"pastDate\", ymd(addDays(now, -21)));",
+									"set(\"emptySourceDate\", ymd(addDays(now, 7 * 1000)));",
+									"set(\"emptyTargetDate\", ymd(addDays(now, 7 * 1001)));"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// every time is compared in the hut's time zone (Europe/Rome)",
+									"const hutDay = (iso) => new Date(iso).toLocaleDateString(\"en-CA\", { timeZone: \"Europe/Rome\" });",
+									"const hutTime = (iso) => new Date(iso).toLocaleTimeString(\"en-GB\", { timeZone: \"Europe/Rome\", hour: \"2-digit\", minute: \"2-digit\", hourCycle: \"h23\" });",
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"pm.test(\"Status is 201 (slot created)\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"const slot = pm.response.json();",
+									"pm.collectionVariables.set(\"monSlotId\", slot.id);",
+									"",
+									"pm.test(\"The slot is on Monday at 12:00-13:30, in hut time\", () => {",
+									"    pm.expect(hutDay(slot.start_time)).to.eql(v(\"sourceMonDate\"));",
+									"    pm.expect(hutTime(slot.start_time)).to.eql(\"12:00\");",
+									"    pm.expect(hutTime(slot.end_time)).to.eql(\"13:30\");",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"start_time\": \"{{sourceMonStart}}\",\n  \"end_time\": \"{{sourceMonEnd}}\"\n}"
+						}
+					}
+				},
+				{
+					"name": "4. Warden adds tables 1 and 2 to the Monday lunch",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const ids = JSON.parse(pm.collectionVariables.get(\"hallTableIds\"));",
+									"",
+									"pm.test(\"The slot has exactly tables 1 and 2\", () => {",
+									"    pm.expect(pm.response.json().tables.map((t) => t.table_id)).to.have.members(ids);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/{{monSlotId}}/tables",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"{{monSlotId}}",
+								"tables"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"table_ids\": {{hallTableIds}}\n}"
+						}
+					}
+				},
+				{
+					"name": "5. Warden creates the Wednesday dinner (19:30-21:00)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// every time is compared in the hut's time zone (Europe/Rome)",
+									"const hutDay = (iso) => new Date(iso).toLocaleDateString(\"en-CA\", { timeZone: \"Europe/Rome\" });",
+									"const hutTime = (iso) => new Date(iso).toLocaleTimeString(\"en-GB\", { timeZone: \"Europe/Rome\", hour: \"2-digit\", minute: \"2-digit\", hourCycle: \"h23\" });",
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"pm.test(\"Status is 201 (slot created)\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"const slot = pm.response.json();",
+									"pm.collectionVariables.set(\"wedSlotId\", slot.id);",
+									"",
+									"pm.test(\"The slot is on Wednesday at 19:30-21:00, in hut time\", () => {",
+									"    pm.expect(hutDay(slot.start_time)).to.eql(v(\"sourceWedDate\"));",
+									"    pm.expect(hutTime(slot.start_time)).to.eql(\"19:30\");",
+									"    pm.expect(hutTime(slot.end_time)).to.eql(\"21:00\");",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"start_time\": \"{{sourceWedStart}}\",\n  \"end_time\": \"{{sourceWedEnd}}\"\n}"
+						}
+					}
+				},
+				{
+					"name": "6. Warden adds tables 1 and 2 to the Wednesday dinner",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const ids = JSON.parse(pm.collectionVariables.get(\"hallTableIds\"));",
+									"",
+									"pm.test(\"The slot has exactly tables 1 and 2\", () => {",
+									"    pm.expect(pm.response.json().tables.map((t) => t.table_id)).to.have.members(ids);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/{{wedSlotId}}/tables",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"{{wedSlotId}}",
+								"tables"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"table_ids\": {{hallTableIds}}\n}"
+						}
+					}
+				},
+				{
+					"name": "7. The week to copy has exactly these 2 slots",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// every time is compared in the hut's time zone (Europe/Rome)",
+									"const hutDay = (iso) => new Date(iso).toLocaleDateString(\"en-CA\", { timeZone: \"Europe/Rome\" });",
+									"const hutTime = (iso) => new Date(iso).toLocaleTimeString(\"en-GB\", { timeZone: \"Europe/Rome\", hour: \"2-digit\", minute: \"2-digit\", hourCycle: \"h23\" });",
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const slots = pm.response.json().sort((a, b) => new Date(a.start_time) - new Date(b.start_time));",
+									"",
+									"pm.test(\"The week has the Monday lunch and the Wednesday dinner\", () => {",
+									"    pm.expect(slots.map((s) => s.id)).to.eql([Number(v(\"monSlotId\")), Number(v(\"wedSlotId\"))]);",
+									"});",
+									"",
+									"pm.collectionVariables.set(\"sourceIds\", JSON.stringify(slots.map((s) => s.id)));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week?date={{sourceDate}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week"
+							],
+							"query": [
+								{
+									"key": "date",
+									"value": "{{sourceDate}}"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "02 - Warden copies the week onto the next 2 weeks",
+			"item": [
+				{
+					"name": "1. Warden copies the week onto 2 later weeks",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 201 (slots created)\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"const created = pm.response.json();",
+									"",
+									"pm.test(\"4 slots are created: 2 for each target week\", () => {",
+									"    pm.expect(created).to.have.lengthOf(4);",
+									"});",
+									"",
+									"pm.test(\"They are new slots, not the ones of the source week\", () => {",
+									"    const source = JSON.parse(pm.collectionVariables.get(\"sourceIds\"));",
+									"    created.forEach((slot) => pm.expect(source).to.not.include(slot.id));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week/copy",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week",
+								"copy"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"source_week\": \"{{sourceDate}}\",\n  \"target_week\": \"{{target1Date}}\",\n  \"number_of_weeks\": 2\n}"
+						}
+					}
+				},
+				{
+					"name": "2. First target week has the same 2 slots",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// every time is compared in the hut's time zone (Europe/Rome)",
+									"const hutDay = (iso) => new Date(iso).toLocaleDateString(\"en-CA\", { timeZone: \"Europe/Rome\" });",
+									"const hutTime = (iso) => new Date(iso).toLocaleTimeString(\"en-GB\", { timeZone: \"Europe/Rome\", hour: \"2-digit\", minute: \"2-digit\", hourCycle: \"h23\" });",
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const slots = pm.response.json().sort((a, b) => new Date(a.start_time) - new Date(b.start_time));",
+									"",
+									"pm.test(\"The week has exactly 2 slots\", () => {",
+									"    pm.expect(slots).to.have.lengthOf(2);",
+									"});",
+									"",
+									"pm.test(\"Monday 12:00-13:30 and Wednesday 19:30-21:00, in hut time\", () => {",
+									"    pm.expect(hutDay(slots[0].start_time)).to.eql(v(\"target1MonDate\"));",
+									"    pm.expect(hutTime(slots[0].start_time)).to.eql(\"12:00\");",
+									"    pm.expect(hutTime(slots[0].end_time)).to.eql(\"13:30\");",
+									"    pm.expect(hutDay(slots[1].start_time)).to.eql(v(\"target1WedDate\"));",
+									"    pm.expect(hutTime(slots[1].start_time)).to.eql(\"19:30\");",
+									"    pm.expect(hutTime(slots[1].end_time)).to.eql(\"21:00\");",
+									"});",
+									"",
+									"pm.collectionVariables.set(\"t1Ids\", JSON.stringify(slots.map((s) => s.id)));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week?date={{target1Date}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week"
+							],
+							"query": [
+								{
+									"key": "date",
+									"value": "{{target1Date}}"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "3. Second target week has the same 2 slots",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// every time is compared in the hut's time zone (Europe/Rome)",
+									"const hutDay = (iso) => new Date(iso).toLocaleDateString(\"en-CA\", { timeZone: \"Europe/Rome\" });",
+									"const hutTime = (iso) => new Date(iso).toLocaleTimeString(\"en-GB\", { timeZone: \"Europe/Rome\", hour: \"2-digit\", minute: \"2-digit\", hourCycle: \"h23\" });",
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const slots = pm.response.json().sort((a, b) => new Date(a.start_time) - new Date(b.start_time));",
+									"",
+									"pm.test(\"The week has exactly 2 slots\", () => {",
+									"    pm.expect(slots).to.have.lengthOf(2);",
+									"});",
+									"",
+									"pm.test(\"Monday 12:00-13:30 and Wednesday 19:30-21:00, in hut time\", () => {",
+									"    pm.expect(hutDay(slots[0].start_time)).to.eql(v(\"target2MonDate\"));",
+									"    pm.expect(hutTime(slots[0].start_time)).to.eql(\"12:00\");",
+									"    pm.expect(hutTime(slots[0].end_time)).to.eql(\"13:30\");",
+									"    pm.expect(hutDay(slots[1].start_time)).to.eql(v(\"target2WedDate\"));",
+									"    pm.expect(hutTime(slots[1].start_time)).to.eql(\"19:30\");",
+									"    pm.expect(hutTime(slots[1].end_time)).to.eql(\"21:00\");",
+									"});",
+									"",
+									"pm.collectionVariables.set(\"t2Ids\", JSON.stringify(slots.map((s) => s.id)));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week?date={{target2Date}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week"
+							],
+							"query": [
+								{
+									"key": "date",
+									"value": "{{target2Date}}"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "4. The copied Monday lunch has tables 1 and 2, all free",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.collectionVariables.set(\"t1MonId\", JSON.parse(pm.collectionVariables.get(\"t1Ids\"))[0]);"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const slot = pm.response.json();",
+									"const ids = JSON.parse(pm.collectionVariables.get(\"hallTableIds\"));",
+									"",
+									"pm.test(\"The copy: tables 1 and 2\", () => {",
+									"    pm.expect(slot.tables.map((t) => t.table_id)).to.have.members(ids);",
+									"});",
+									"",
+									"pm.test(\"The copy: no seat is booked\", () => {",
+									"    slot.tables.forEach((t) => pm.expect(t.seats_booked).to.eql(0));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots/{{t1MonId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"{{t1MonId}}"
+							]
+						}
+					}
+				},
+				{
+					"name": "5. The copied Wednesday dinner has tables 1 and 2, all free",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.collectionVariables.set(\"t2WedId\", JSON.parse(pm.collectionVariables.get(\"t2Ids\"))[1]);"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const slot = pm.response.json();",
+									"const ids = JSON.parse(pm.collectionVariables.get(\"hallTableIds\"));",
+									"",
+									"pm.test(\"The copy: tables 1 and 2\", () => {",
+									"    pm.expect(slot.tables.map((t) => t.table_id)).to.have.members(ids);",
+									"});",
+									"",
+									"pm.test(\"The copy: no seat is booked\", () => {",
+									"    slot.tables.forEach((t) => pm.expect(t.seats_booked).to.eql(0));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots/{{t2WedId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"{{t2WedId}}"
+							]
+						}
+					}
+				},
+				{
+					"name": "6. The week that was copied is unchanged",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// every time is compared in the hut's time zone (Europe/Rome)",
+									"const hutDay = (iso) => new Date(iso).toLocaleDateString(\"en-CA\", { timeZone: \"Europe/Rome\" });",
+									"const hutTime = (iso) => new Date(iso).toLocaleTimeString(\"en-GB\", { timeZone: \"Europe/Rome\", hour: \"2-digit\", minute: \"2-digit\", hourCycle: \"h23\" });",
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const ids = pm.response.json().map((s) => s.id).sort((a, b) => a - b);",
+									"",
+									"pm.test(\"The source week still has its 2 slots\", () => {",
+									"    pm.expect(ids).to.eql(JSON.parse(v(\"sourceIds\")).sort((a, b) => a - b));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week?date={{sourceDate}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week"
+							],
+							"query": [
+								{
+									"key": "date",
+									"value": "{{sourceDate}}"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "03 - Copying again replaces the target weeks",
+			"item": [
+				{
+					"name": "1. Warden repeats the same copy",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 201 (slots created)\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test(\"4 slots are created again\", () => {",
+									"    pm.expect(pm.response.json()).to.have.lengthOf(4);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week/copy",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week",
+								"copy"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"source_week\": \"{{sourceDate}}\",\n  \"target_week\": \"{{target1Date}}\",\n  \"number_of_weeks\": 2\n}"
+						}
+					}
+				},
+				{
+					"name": "2. First target week still has only 2 slots",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// every time is compared in the hut's time zone (Europe/Rome)",
+									"const hutDay = (iso) => new Date(iso).toLocaleDateString(\"en-CA\", { timeZone: \"Europe/Rome\" });",
+									"const hutTime = (iso) => new Date(iso).toLocaleTimeString(\"en-GB\", { timeZone: \"Europe/Rome\", hour: \"2-digit\", minute: \"2-digit\", hourCycle: \"h23\" });",
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const slots = pm.response.json().sort((a, b) => new Date(a.start_time) - new Date(b.start_time));",
+									"",
+									"pm.test(\"The week has exactly 2 slots\", () => {",
+									"    pm.expect(slots).to.have.lengthOf(2);",
+									"});",
+									"",
+									"pm.test(\"Monday 12:00-13:30 and Wednesday 19:30-21:00, in hut time\", () => {",
+									"    pm.expect(hutDay(slots[0].start_time)).to.eql(v(\"target1MonDate\"));",
+									"    pm.expect(hutTime(slots[0].start_time)).to.eql(\"12:00\");",
+									"    pm.expect(hutTime(slots[0].end_time)).to.eql(\"13:30\");",
+									"    pm.expect(hutDay(slots[1].start_time)).to.eql(v(\"target1WedDate\"));",
+									"    pm.expect(hutTime(slots[1].start_time)).to.eql(\"19:30\");",
+									"    pm.expect(hutTime(slots[1].end_time)).to.eql(\"21:00\");",
+									"});",
+									"",
+									"pm.collectionVariables.set(\"t1Ids\", JSON.stringify(slots.map((s) => s.id)));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week?date={{target1Date}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week"
+							],
+							"query": [
+								{
+									"key": "date",
+									"value": "{{target1Date}}"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "3. Second target week still has only 2 slots",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// every time is compared in the hut's time zone (Europe/Rome)",
+									"const hutDay = (iso) => new Date(iso).toLocaleDateString(\"en-CA\", { timeZone: \"Europe/Rome\" });",
+									"const hutTime = (iso) => new Date(iso).toLocaleTimeString(\"en-GB\", { timeZone: \"Europe/Rome\", hour: \"2-digit\", minute: \"2-digit\", hourCycle: \"h23\" });",
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const slots = pm.response.json().sort((a, b) => new Date(a.start_time) - new Date(b.start_time));",
+									"",
+									"pm.test(\"The week has exactly 2 slots\", () => {",
+									"    pm.expect(slots).to.have.lengthOf(2);",
+									"});",
+									"",
+									"pm.test(\"Monday 12:00-13:30 and Wednesday 19:30-21:00, in hut time\", () => {",
+									"    pm.expect(hutDay(slots[0].start_time)).to.eql(v(\"target2MonDate\"));",
+									"    pm.expect(hutTime(slots[0].start_time)).to.eql(\"12:00\");",
+									"    pm.expect(hutTime(slots[0].end_time)).to.eql(\"13:30\");",
+									"    pm.expect(hutDay(slots[1].start_time)).to.eql(v(\"target2WedDate\"));",
+									"    pm.expect(hutTime(slots[1].start_time)).to.eql(\"19:30\");",
+									"    pm.expect(hutTime(slots[1].end_time)).to.eql(\"21:00\");",
+									"});",
+									"",
+									"pm.collectionVariables.set(\"t2Ids\", JSON.stringify(slots.map((s) => s.id)));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week?date={{target2Date}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week"
+							],
+							"query": [
+								{
+									"key": "date",
+									"value": "{{target2Date}}"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "4. Both target weeks together hold exactly 4 slots",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Nothing was added twice\", () => {",
+									"    pm.expect(pm.response.json()).to.have.lengthOf(4);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots?from_date={{target1MonDate}}&to_date={{target2EndDate}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots"
+							],
+							"query": [
+								{
+									"key": "from_date",
+									"value": "{{target1MonDate}}"
+								},
+								{
+									"key": "to_date",
+									"value": "{{target2EndDate}}"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "5. The week that was copied is still unchanged",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// every time is compared in the hut's time zone (Europe/Rome)",
+									"const hutDay = (iso) => new Date(iso).toLocaleDateString(\"en-CA\", { timeZone: \"Europe/Rome\" });",
+									"const hutTime = (iso) => new Date(iso).toLocaleTimeString(\"en-GB\", { timeZone: \"Europe/Rome\", hour: \"2-digit\", minute: \"2-digit\", hourCycle: \"h23\" });",
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const ids = pm.response.json().map((s) => s.id).sort((a, b) => a - b);",
+									"",
+									"pm.test(\"The source week still has its 2 slots\", () => {",
+									"    pm.expect(ids).to.eql(JSON.parse(v(\"sourceIds\")).sort((a, b) => a - b));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week?date={{sourceDate}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week"
+							],
+							"query": [
+								{
+									"key": "date",
+									"value": "{{sourceDate}}"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "04 - Wrong requests are refused",
+			"item": [
+				{
+					"name": "1. Copying a week onto itself is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 400\", () => {",
+									"    pm.response.to.have.status(400);",
+									"});",
+									"pm.test(\"The message says why (after)\", () => {",
+									"    pm.expect(String(pm.response.json().detail).toLowerCase()).to.include(\"after\");",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week/copy",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week",
+								"copy"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"source_week\": \"{{sourceDate}}\",\n  \"target_week\": \"{{sameWeekDate}}\",\n  \"number_of_weeks\": 1\n}"
+						}
+					}
+				},
+				{
+					"name": "2. Copying onto an earlier week is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 400\", () => {",
+									"    pm.response.to.have.status(400);",
+									"});",
+									"pm.test(\"The message says why (after)\", () => {",
+									"    pm.expect(String(pm.response.json().detail).toLowerCase()).to.include(\"after\");",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week/copy",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week",
+								"copy"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"source_week\": \"{{sourceDate}}\",\n  \"target_week\": \"{{earlierWeekDate}}\",\n  \"number_of_weeks\": 1\n}"
+						}
+					}
+				},
+				{
+					"name": "3. Copying onto the current week is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 400\", () => {",
+									"    pm.response.to.have.status(400);",
+									"});",
+									"pm.test(\"The message says why (future)\", () => {",
+									"    pm.expect(String(pm.response.json().detail).toLowerCase()).to.include(\"future\");",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week/copy",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week",
+								"copy"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"source_week\": \"{{sourceDate}}\",\n  \"target_week\": \"{{todayDate}}\",\n  \"number_of_weeks\": 1\n}"
+						}
+					}
+				},
+				{
+					"name": "4. Copying onto a week in the past is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 400\", () => {",
+									"    pm.response.to.have.status(400);",
+									"});",
+									"pm.test(\"The message says why (future)\", () => {",
+									"    pm.expect(String(pm.response.json().detail).toLowerCase()).to.include(\"future\");",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week/copy",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week",
+								"copy"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"source_week\": \"{{sourceDate}}\",\n  \"target_week\": \"{{pastDate}}\",\n  \"number_of_weeks\": 1\n}"
+						}
+					}
+				},
+				{
+					"name": "5. Copying a week without slots is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 400\", () => {",
+									"    pm.response.to.have.status(400);",
+									"});",
+									"pm.test(\"The message says why (no slots)\", () => {",
+									"    pm.expect(String(pm.response.json().detail).toLowerCase()).to.include(\"no slots\");",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week/copy",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week",
+								"copy"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"source_week\": \"{{emptySourceDate}}\",\n  \"target_week\": \"{{emptyTargetDate}}\",\n  \"number_of_weeks\": 1\n}"
+						}
+					}
+				},
+				{
+					"name": "6. Copying onto 0 weeks is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 422\", () => {",
+									"    pm.response.to.have.status(422);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week/copy",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week",
+								"copy"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"source_week\": \"{{sourceDate}}\",\n  \"target_week\": \"{{target1Date}}\",\n  \"number_of_weeks\": 0\n}"
+						}
+					}
+				},
+				{
+					"name": "7. The refused requests changed nothing",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"The target weeks still hold exactly 4 slots\", () => {",
+									"    pm.expect(pm.response.json()).to.have.lengthOf(4);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots?from_date={{target1MonDate}}&to_date={{target2EndDate}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots"
+							],
+							"query": [
+								{
+									"key": "from_date",
+									"value": "{{target1MonDate}}"
+								},
+								{
+									"key": "to_date",
+									"value": "{{target2EndDate}}"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "05 - Only the warden and the employees can copy",
+			"item": [
+				{
+					"name": "1. Warden logs out",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 204\", () => {",
+									"    pm.response.to.have.status(204);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/logout",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"logout"
+							]
+						}
+					}
+				},
+				{
+					"name": "2. Copying without logging in is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 401\", () => {",
+									"    pm.response.to.have.status(401);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week/copy",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week",
+								"copy"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"source_week\": \"{{sourceDate}}\",\n  \"target_week\": \"{{target1Date}}\",\n  \"number_of_weeks\": 1\n}"
+						}
+					}
+				},
+				{
+					"name": "3. Hiker registers a new account",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// unique email per run: a second run would otherwise answer 409",
+									"pm.collectionVariables.set(\"email\", `hiker.${Date.now()}@mail.example`);",
+									"pm.collectionVariables.set(\"password\", \"password\");"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 201 (account created)\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/register",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"register"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Mario\",\n  \"surname\": \"Verdi\",\n  \"email\": \"{{email}}\",\n  \"mobile_number\": \"+39 23231341\",\n  \"notes\": \"\",\n  \"emergency_contact\": \"\",\n  \"password\": \"{{password}}\"\n}"
+						}
+					}
+				},
+				{
+					"name": "4. Hiker logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+						}
+					}
+				},
+				{
+					"name": "5. A hiker cannot copy a schedule",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 403\", () => {",
+									"    pm.response.to.have.status(403);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week/copy",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week",
+								"copy"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"source_week\": \"{{sourceDate}}\",\n  \"target_week\": \"{{target1Date}}\",\n  \"number_of_weeks\": 1\n}"
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "06 - Bookings block the copy",
+			"item": [
+				{
+					"name": "1. Hiker books the Monday lunch of the first target week",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 201 (booking created)\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/booking",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"booking"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"date\": \"{{target1MonDate}}\",\n  \"time\": \"12:00:00\",\n  \"party_size\": 2\n}"
+						}
+					}
+				},
+				{
+					"name": "2. Hiker logs out",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 204\", () => {",
+									"    pm.response.to.have.status(204);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/logout",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"logout"
+							]
+						}
+					}
+				},
+				{
+					"name": "3. Warden logs in again",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"luca.bonetti@rifugio.example\",\n  \"password\": \"warden\"\n}"
+						}
+					}
+				},
+				{
+					"name": "4. Copying onto the week with the booking is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 409\", () => {",
+									"    pm.response.to.have.status(409);",
+									"});",
+									"pm.test(\"The message says why (booking)\", () => {",
+									"    pm.expect(String(pm.response.json().detail).toLowerCase()).to.include(\"booking\");",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week/copy",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week",
+								"copy"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"source_week\": \"{{sourceDate}}\",\n  \"target_week\": \"{{target1Date}}\",\n  \"number_of_weeks\": 1\n}"
+						}
+					}
+				},
+				{
+					"name": "5. The booked week was not touched",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// every time is compared in the hut's time zone (Europe/Rome)",
+									"const hutDay = (iso) => new Date(iso).toLocaleDateString(\"en-CA\", { timeZone: \"Europe/Rome\" });",
+									"const hutTime = (iso) => new Date(iso).toLocaleTimeString(\"en-GB\", { timeZone: \"Europe/Rome\", hour: \"2-digit\", minute: \"2-digit\", hourCycle: \"h23\" });",
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const ids = pm.response.json().map((s) => s.id).sort((a, b) => a - b);",
+									"",
+									"pm.test(\"The first target week still has the same 2 slots\", () => {",
+									"    pm.expect(ids).to.eql(JSON.parse(v(\"t1Ids\")).sort((a, b) => a - b));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week?date={{target1Date}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week"
+							],
+							"query": [
+								{
+									"key": "date",
+									"value": "{{target1Date}}"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "6. The booking is still there",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"2 seats are still booked in the Monday lunch\", () => {",
+									"    const booked = pm.response.json().tables.reduce((sum, t) => sum + t.seats_booked, 0);",
+									"    pm.expect(booked).to.eql(2);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots/{{t1MonId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"{{t1MonId}}"
+							]
+						}
+					}
+				},
+				{
+					"name": "7. Copying over both target weeks is refused as a whole",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 409\", () => {",
+									"    pm.response.to.have.status(409);",
+									"});",
+									"pm.test(\"The message says why (booking)\", () => {",
+									"    pm.expect(String(pm.response.json().detail).toLowerCase()).to.include(\"booking\");",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week/copy",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week",
+								"copy"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"source_week\": \"{{sourceDate}}\",\n  \"target_week\": \"{{target1Date}}\",\n  \"number_of_weeks\": 2\n}"
+						}
+					}
+				},
+				{
+					"name": "8. The second target week was not touched either",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// every time is compared in the hut's time zone (Europe/Rome)",
+									"const hutDay = (iso) => new Date(iso).toLocaleDateString(\"en-CA\", { timeZone: \"Europe/Rome\" });",
+									"const hutTime = (iso) => new Date(iso).toLocaleTimeString(\"en-GB\", { timeZone: \"Europe/Rome\", hour: \"2-digit\", minute: \"2-digit\", hourCycle: \"h23\" });",
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const ids = pm.response.json().map((s) => s.id).sort((a, b) => a - b);",
+									"",
+									"pm.test(\"The second target week still has the same 2 slots\", () => {",
+									"    pm.expect(ids).to.eql(JSON.parse(v(\"t2Ids\")).sort((a, b) => a - b));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week?date={{target2Date}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week"
+							],
+							"query": [
+								{
+									"key": "date",
+									"value": "{{target2Date}}"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "9. The week without bookings can still be replaced",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 201 (slots created)\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test(\"2 slots are created\", () => {",
+									"    pm.expect(pm.response.json()).to.have.lengthOf(2);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/week/copy",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"week",
+								"copy"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"source_week\": \"{{sourceDate}}\",\n  \"target_week\": \"{{target2Date}}\",\n  \"number_of_weeks\": 1\n}"
+						}
+					}
+				},
+				{
+					"name": "10. Warden logs out",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 204\", () => {",
+									"    pm.response.to.have.status(204);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/logout",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"logout"
+							]
+						}
+					}
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8000"
+		},
+		{
+			"key": "hallTableIds",
+			"value": ""
+		},
+		{
+			"key": "monSlotId",
+			"value": ""
+		},
+		{
+			"key": "wedSlotId",
+			"value": ""
+		},
+		{
+			"key": "sourceIds",
+			"value": ""
+		},
+		{
+			"key": "t1Ids",
+			"value": ""
+		},
+		{
+			"key": "t2Ids",
+			"value": ""
+		},
+		{
+			"key": "t1MonId",
+			"value": ""
+		},
+		{
+			"key": "t2WedId",
+			"value": ""
+		},
+		{
+			"key": "email",
+			"value": ""
+		},
+		{
+			"key": "password",
+			"value": ""
+		},
+		{
+			"key": "sourceDate",
+			"value": ""
+		},
+		{
+			"key": "sourceMonDate",
+			"value": ""
+		},
+		{
+			"key": "sourceWedDate",
+			"value": ""
+		},
+		{
+			"key": "sourceMonStart",
+			"value": ""
+		},
+		{
+			"key": "sourceMonEnd",
+			"value": ""
+		},
+		{
+			"key": "sourceWedStart",
+			"value": ""
+		},
+		{
+			"key": "sourceWedEnd",
+			"value": ""
+		},
+		{
+			"key": "target1Date",
+			"value": ""
+		},
+		{
+			"key": "target1MonDate",
+			"value": ""
+		},
+		{
+			"key": "target1WedDate",
+			"value": ""
+		},
+		{
+			"key": "target2Date",
+			"value": ""
+		},
+		{
+			"key": "target2MonDate",
+			"value": ""
+		},
+		{
+			"key": "target2WedDate",
+			"value": ""
+		},
+		{
+			"key": "target2EndDate",
+			"value": ""
+		},
+		{
+			"key": "sameWeekDate",
+			"value": ""
+		},
+		{
+			"key": "earlierWeekDate",
+			"value": ""
+		},
+		{
+			"key": "todayDate",
+			"value": ""
+		},
+		{
+			"key": "pastDate",
+			"value": ""
+		},
+		{
+			"key": "emptySourceDate",
+			"value": ""
+		},
+		{
+			"key": "emptyTargetDate",
+			"value": ""
+		}
+	]
+}
