@@ -23,6 +23,7 @@ from app.models import (
 )
 from app.models.hike import HUT_TIMEZONE
 from app.services.auth import require_role
+from app.services.http import no_cache
 from app.services.user import EmployeeOrWarden
 
 router = APIRouter(prefix="/hike", tags=["hike"])
@@ -168,7 +169,12 @@ def get_my_hikes(
     return [HikePublic(**hike.model_dump(), points=points[hike.id]) for hike in hikes]
 
 
-@router.get("/active", response_model=list[ActiveHikePublic], status_code=status.HTTP_200_OK)
+@router.get(
+    "/active",
+    response_model=list[ActiveHikePublic],
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(no_cache)],
+)
 def get_active_hikes(session: SessionDep, user: EmployeeOrWarden):
     now = datetime.now(HUT_TIMEZONE)
     hikes_and_hikers = session.exec(
