@@ -1763,4 +1763,4 @@ The notification is provided by an external library (already prensent in the req
 |SMTP_PORT| 587 | this is the port that also enable the TLS|
 |SMTP_USERNAME| mountainhut14@gmail.com | Username to login in the stmp service|
 |SMTP_PASSWORD| (not given here)| `not given`|
-|EMAIL_FROM| Mountain Hut <mountainhut14@gmail.com> | the sender name|
+|EMAIL_FROM| Mountain Hut <mountainhut14@gmail.com> | the sender name|
