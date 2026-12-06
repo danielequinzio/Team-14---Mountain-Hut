@@ -1953,12 +1953,6 @@ p {
   margin: 0;
   font-size: 1rem;
 }
-.slot-menu-list {
-  margin: 0;
-  padding-left: 22px;
-  line-height: 1.8;
-  white-space: pre-wrap;
-}
 .slot-menu-empty {
   margin: 0;
   color: #cbd5e1;

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { checkAvailability, getAvailability } from "../api";
 import { useAuth } from "../auth/AuthContext";
+import MenuText from "../components/MenuText";
 import { isHiker, isStaff } from "../auth/roles";
 import { hut } from "../content/hutInfo";
 import "./landing.css"; // header and the .lp-btn styles
@@ -325,8 +326,8 @@ export default function Availability() {
               <h2 id="av-menu-title">Menu</h2>
               <p>{formatDate(result.date)} · {formatSlot(result.slot)}</p>
             </div>
-            {result.slot.textMenu ? (
-              <div className="av-menu__text">{result.slot.textMenu}</div>
+            {result.slot.textMenu?.trim() ? (
+              <MenuText text={result.slot.textMenu} />
             ) : (
               <p className="av-menu__empty">No menu has been published for this time slot yet.</p>
             )}

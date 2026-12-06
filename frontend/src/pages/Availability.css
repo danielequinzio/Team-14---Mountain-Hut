@@ -380,14 +380,6 @@
   line-height: 1.6;
 }
 
-.av-menu__text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: #e6edf3;
-  font-size: 14px;
-  line-height: 1.75;
-}
-
 @media (max-width: 640px) {
   .av-menu {
     grid-template-columns: 1fr;

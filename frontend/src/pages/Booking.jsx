@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import MenuText from "../components/MenuText";
 import NavBar from "../components/NavBar";
 import { createBooking, getAvailability } from "../api";
 
@@ -55,29 +56,6 @@ function formatTime(dateTime) {
 
   // Remove timezone information and seconds
   return time.slice(0, 5);
-}
-
-function getMenuLines(menu) {
-  if (menu == null || menu === "") return [];
-
-  if (Array.isArray(menu)) {
-    return menu.map((item) =>
-      typeof item === "string" ? item : item?.name ?? item?.description ?? JSON.stringify(item)
-    );
-  }
-
-  if (typeof menu === "string") {
-    return menu.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  }
-
-  if (typeof menu === "object") {
-    return Object.entries(menu).map(([label, value]) => {
-      const content = typeof value === "string" ? value : JSON.stringify(value);
-      return `${label}: ${content}`;
-    });
-  }
-
-  return [String(menu)];
 }
 
 export default function Booking() {
@@ -533,12 +511,8 @@ export default function Booking() {
                           <span className="step">MENU</span>
                           <h3 id="slot-menu-title">Menu for this time slot</h3>
                         </div>
-                        {getMenuLines(selectedSlot.textMenu).length > 0 ? (
-                          <ul className="slot-menu-list">
-                            {getMenuLines(selectedSlot.textMenu).map((line, index) => (
-                              <li key={`${index}-${line}`}>{line}</li>
-                            ))}
-                          </ul>
+                        {selectedSlot.textMenu?.trim() ? (
+                          <MenuText text={selectedSlot.textMenu} />
                         ) : (
                           <p className="slot-menu-empty">
                             No menu details are available for this time slot.
