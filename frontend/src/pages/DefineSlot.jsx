@@ -500,14 +500,17 @@ export default function DefineSlot() {
               />
             </label>
             <div className="copy-results">
-              {!copyDate ? (
-                <p>Choose a date to see its existing time slots.</p>
-              ) : copyLoading ? (
-                <p>Loading time slots…</p>
-              ) : !copySlots.length ? (
-                <p>There are no time slots on this date.</p>
-              ) : (
-                copySlots.map((s) => (
+              {(() => {
+                if (!copyDate) {
+                  return <p>Choose a date to see its existing time slots.</p>;
+                }
+                if (copyLoading) {
+                  return <p>Loading time slots…</p>;
+                }
+                if (!copySlots.length) {
+                  return <p>There are no time slots on this date.</p>;
+                }
+                return copySlots.map((s) => (
                   <label
                     className={`copy-option ${String(copySlotId) === String(s.id) ? "active" : ""}`}
                     key={s.id}
@@ -518,6 +521,7 @@ export default function DefineSlot() {
                       checked={String(copySlotId) === String(s.id)}
                       value={s.id}
                       onChange={() => setCopySlotId(String(s.id))}
+                      aria-label={`Use time slot ${timeLabel(s.start ?? s.start_time)} to ${timeLabel(s.end ?? s.end_time)}`}
                     />
                     <span>
                       <strong>
@@ -527,7 +531,7 @@ export default function DefineSlot() {
                     </span>
                   </label>
                 ))
-              )}
+              })()}
             </div>
             <div className="modal-actions">
               <button
