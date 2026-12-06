@@ -346,3 +346,44 @@
   font-size: 16px;
   line-height: 1.6;
 }
+
+.av-menu {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.7fr) minmax(0, 1.3fr);
+  gap: 18px;
+  margin: 18px 0 24px;
+  padding: 20px 22px;
+  border: 1px solid rgba(231, 185, 106, 0.35);
+  border-radius: 14px;
+  background: rgba(22, 30, 41, 0.88);
+  color: #e6edf3;
+}
+
+.av-menu__eyebrow {
+  color: #e7b96a;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.av-menu__heading h2 {
+  margin: 6px 0;
+  font-size: 20px;
+}
+
+.av-menu__heading p,
+.av-menu__empty {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+@media (max-width: 640px) {
+  .av-menu {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 17px;
+  }
+}

@@ -13,6 +13,7 @@ import RequireRole from "./auth/RequireRole";
 import StaffRedirect from "./auth/StaffRedirect";
 import { ROLES, STAFF_ROLES } from "./auth/roles";
 import DefineSlot from "./pages/DefineSlot";
+import RepeatSchedule from "./pages/RepeatSchedule";
 import CreateHiker from "./pages/CreateHiker";
 import ReserveForHiker from "./pages/ReserveForHiker";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -74,6 +75,14 @@ export default function App() {
         element={
           <RequireRole roles={STAFF_ROLES}>
             <DefineSlot />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/staff/repeat-schedule"
+        element={
+          <RequireRole roles={STAFF_ROLES}>
+            <RepeatSchedule />
           </RequireRole>
         }
       />

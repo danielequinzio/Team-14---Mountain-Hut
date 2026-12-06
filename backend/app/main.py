@@ -12,13 +12,14 @@ from app.models import (
     Booking,
     BookingRequirement,
     BookingTable,
+    Menu,
     Roles,
     Slot,
     SlotTable,
     Table,
     User,
 )
-from app.routers import auth, availability, slot, booking, tables, user
+from app.routers import auth, availability, menu, slot, booking, tables, user
 from app.config import CORS_ORIGINS, DATA_SEED
 from app.services.auth import hash_password
 
@@ -29,6 +30,7 @@ async def lifespan(app: FastAPI):
     drop_username_unique_constraint()
     SQLModel.metadata.create_all(engine)  # creates db + table on startup
     add_slot_table_occupied_seats()
+    add_slot_menu_id()
     add_user_profile_columns()
     make_user_email_nullable()  # after add_user_profile_columns: the copy needs every column
 
@@ -80,6 +82,14 @@ WEEK_SLOTS = [
     [time(13, 0), time(18, 0), time(19, 30), time(21, 0)],
     WEEKEND_SLOTS,
     WEEKEND_SLOTS,
+]
+
+MENUS = [
+    # predefined menus the staff can pick for a slot
+    "Polenta concia, braised beef with red wine, apple strudel",
+    "Barley soup, canederli with melted butter and sage, panna cotta with berries",
+    "Pizzoccheri, mixed grilled vegetables, buckwheat cake",  # vegetarian
+    "Tagliatelle with porcini mushrooms, venison stew with polenta, tiramisu",
 ]
 
 
@@ -245,6 +255,17 @@ def add_slot_table_occupied_seats(): # pragma: no cover
         )
 
 
+def add_slot_menu_id(): # pragma: no cover
+    # create_all does not add columns to an existing table: add slot.menu_id to older dbs
+    inspector = inspect(engine)
+    if not inspector.has_table("slot"):
+        return
+    if "menu_id" in {column["name"] for column in inspector.get_columns("slot")}:
+        return
+    with engine.begin() as connection:
+        connection.exec_driver_sql('ALTER TABLE "slot" ADD COLUMN menu_id INTEGER REFERENCES menu (id)')
+
+
 def seeding(session: Session): # pragma: no cover
     # only when SEED_DATA is on, and only the first time the db is created
     if not DATA_SEED:
@@ -260,7 +281,8 @@ def seeding(session: Session): # pragma: no cover
                                    password_hash=hash_password(password), role=role)
         tables = {number: Table(number=number, capacity=capacity, location=location)
                   for number, capacity, location in TABLES}
-        session.add_all([*users.values(), *tables.values()])
+        menus = [Menu(text_menu=text_menu, predefined=True) for text_menu in MENUS]
+        session.add_all([*users.values(), *tables.values(), *menus])
         session.flush()  # gives the rows their ids, needed by the foreign keys below
 
         # the db wants timezone-aware datetimes: slot times are in the hut's local time
@@ -335,6 +357,7 @@ app.include_router(tables.router)
 app.include_router(auth.router)
 app.include_router(booking.router)
 app.include_router(availability.router)
+app.include_router(menu.router)
 
 app.include_router(user.router)
 
@@ -343,4 +366,4 @@ app.include_router(user.router)
 app.include_router(tickets.router)
 app.include_router(services.router)
 app.include_router(counters.router)
-"""
+"""

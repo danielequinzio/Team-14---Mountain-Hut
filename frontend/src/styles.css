@@ -1962,3 +1962,28 @@ p {
 .main-content p {
   text-wrap: pretty;
 }
+
+
+/* Menu details shown for the selected booking time slot */
+.slot-menu {
+  margin-top: 22px;
+  padding: 20px;
+  border: 1px solid rgba(231, 185, 106, 0.35);
+  border-radius: 14px;
+  background: rgba(231, 185, 106, 0.06);
+}
+.slot-menu-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.slot-menu-heading h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.slot-menu-empty {
+  margin: 0;
+  color: #cbd5e1;
+  line-height: 1.6;
+}

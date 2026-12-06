@@ -24,6 +24,13 @@ const longDayFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC", // the input is already a plain calendar date
 });
 
+const shortDayFormat = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC", // the input is already a plain calendar date
+});
+
 export function formatTime(iso) {
   return timeFormat.format(new Date(iso));
 }
@@ -51,6 +58,25 @@ export function addDays(day, amount) {
 export function formatLongDay(day) {
   const [year, month, date] = day.split("-").map(Number);
   return longDayFormat.format(new Date(Date.UTC(year, month - 1, date)));
+}
+
+// "Mon 16 Nov"
+export function formatShortDay(day) {
+  const [year, month, date] = day.split("-").map(Number);
+  return shortDayFormat.format(new Date(Date.UTC(year, month - 1, date)));
+}
+
+// The Monday of the week that contains the day (weeks go from Monday to Sunday).
+export function weekStart(day) {
+  const [year, month, date] = day.split("-").map(Number);
+  const weekday = new Date(Date.UTC(year, month - 1, date)).getUTCDay(); // 0 = Sunday
+  return addDays(day, -((weekday + 6) % 7));
+}
+
+// "Mon 16 Nov – Sun 22 Nov" for a week that starts on `start`, or for several
+// weeks in a row.
+export function formatWeekRange(start, weeks = 1) {
+  return `${formatShortDay(start)} – ${formatShortDay(addDays(start, weeks * 7 - 1))}`;
 }
 
 export function isValidDay(day) {
@@ -84,6 +110,7 @@ export function summariseSlot(detail, tablesById) {
     booked,
     free,
     capacity: booked + free,
+    menu: detail.text_menu ?? null,
   };
 }
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import MenuText from "../components/MenuText";
 import NavBar from "../components/NavBar";
 import { createBooking, getAvailability } from "../api";
 
@@ -506,6 +507,22 @@ export default function Booking() {
                         );
                       })}
                     </div>
+
+                    {selectedSlot && (
+                      <section className="slot-menu" aria-labelledby="slot-menu-title">
+                        <div className="slot-menu-heading">
+                          <span className="step">MENU</span>
+                          <h3 id="slot-menu-title">Menu for this time slot</h3>
+                        </div>
+                        {selectedSlot.textMenu?.trim() ? (
+                          <MenuText text={selectedSlot.textMenu} />
+                        ) : (
+                          <p className="slot-menu-empty">
+                            No menu details are available for this time slot.
+                          </p>
+                        )}
+                      </section>
+                    )}
                   </>
               ) : (
                   <div className="empty-state">

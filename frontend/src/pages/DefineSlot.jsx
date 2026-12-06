@@ -1,8 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import NavBar from "../components/NavBar";
-import { createEmployeeSlot, getEmployeeSlots, getHutTables, getTablesForSlot, USE_MOCK_SLOT_DATA } from "../api";
+import { createEmployeeSlot, getEmployeeSlots, getHutTables, getMenus, getTablesForSlot, removeSlotMenu, setSlotMenu, USE_MOCK_SLOT_DATA } from "../api";
+import SlotMenuField, { EMPTY_MENU_CHOICE } from "../components/SlotMenuField";
+import { menuRequest } from "../staff/menuFormat";
 
 const byNumber = (a, b) => a.number - b.number;
+
+// Gives the new slot the menu chosen in the form. Copying tables from another slot
+// also copies that slot's menu, so "No menu" has to take it away again.
+async function applyMenu(slotId, menu, copiedFromSlot) {
+  if (menu.kind === "set") await setSlotMenu(slotId, menu.payload);
+  else if (copiedFromSlot) await removeSlotMenu(slotId);
+}
 
 const WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -44,6 +53,8 @@ export default function DefineSlot() {
   const [copySourceId,setCopySourceId]=useState(null);
   const [copyLoading,setCopyLoading]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(""),[success,setSuccess]=useState("");
   const [hutTables,setHutTables]=useState([]),[hutLoading,setHutLoading]=useState(true),[hutError,setHutError]=useState("");
+  const [menuChoice,setMenuChoice]=useState(EMPTY_MENU_CHOICE);
+  const [menus,setMenus]=useState({status:"loading",list:[],error:""});
   const days=useMemo(()=>getCalendarDays(month),[month]);
 
   // The hut's physical tables (GET /tables): staff tick the ones the slot offers.
@@ -62,6 +73,18 @@ export default function DefineSlot() {
   useEffect(() => {
     loadHutTables();
   }, [loadHutTables]);
+
+  // The saved menus (GET /menus) offered in the Menu step.
+  const loadMenus = useCallback(() => {
+    setMenus((current) => ({ ...current, status: "loading", error: "" }));
+    getMenus()
+      .then((list) => setMenus({ status: "ready", list, error: "" }))
+      .catch((e) => setMenus({ status: "error", list: [], error: e.message || "The saved menus could not be loaded." }));
+  }, []);
+
+  useEffect(() => {
+    loadMenus();
+  }, [loadMenus]);
 
   // Hut tables plus the new ones added in this form (created when the slot is saved).
   const hutNumbers = new Set(hutTables.map((t) => t.number));
@@ -193,6 +216,8 @@ export default function DefineSlot() {
     if(!selectedDate){setError("Choose a date.");return;}
     if(!start||!end||end<=start){setError("The ending time must be later than the starting time.");return;}
     if(!tables.length){setError("Add at least one table before creating the time slot.");return;}
+    const menu = menuRequest(menuChoice);
+    if(menu.error){setError(menu.error);return;}
     setSaving(true);
     try {
       const result = await createEmployeeSlot({
@@ -202,12 +227,20 @@ export default function DefineSlot() {
         tables,
         sourceSlotId: copySourceId,
       });
-      setSuccess(
-        `Time slot created successfully${result?.id ? ` (ID: ${result.id})` : ""}.`,
-      );
+      const created = `Time slot created successfully${result?.id ? ` (ID: ${result.id})` : ""}.`;
       setTables([]);
       setCopySourceId(null);
+      setMenuChoice(EMPTY_MENU_CHOICE);
       loadHutTables(); // tables created with this slot now belong to the hut
+      try {
+        await applyMenu(result.id, menu, Boolean(copySourceId));
+        setSuccess(created);
+      } catch (menuError) {
+        // the slot exists: say so, and say the menu is the part that failed
+        setSuccess(created);
+        setError(`The time slot was created, but its menu could not be saved: ${menuError.message}`);
+      }
+      loadMenus(); // a menu saved with "Also save it" is now in the list
     } catch (e) {
       setError(e.message || "Could not create the time slot.");
     } finally {
@@ -379,6 +412,14 @@ export default function DefineSlot() {
             <p className="slot-help">Tick the hut's tables this slot offers, or add a new one. Copying selects the same tables as another slot, without changing it.</p>
           </section>
         </div>
+        <section className="slot-panel me-step">
+          <div className="slot-heading">
+            <h2>
+              <i>05</i> Menu (optional)
+            </h2>
+          </div>
+          <SlotMenuField value={menuChoice} onChange={setMenuChoice} menus={menus} onReload={loadMenus} disabled={saving} />
+        </section>
         {error&&<div className="slot-alert error" role="alert">{error}</div>}
         {success&&<div className="slot-alert success" role="status">{success}</div>}
         <footer className="slot-footer">

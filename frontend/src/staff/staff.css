@@ -372,7 +372,7 @@
   box-shadow: inset 0 0 0 1px #64748b;
 }
 
-/* "Show tables" at full touch-target size */
+/* "Show details" at full touch-target size */
 .st-toggle {
   min-height: 44px;
   font-size: 14px;

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { checkAvailability, getAvailability } from "../api";
 import { useAuth } from "../auth/AuthContext";
+import MenuText from "../components/MenuText";
 import { isHiker, isStaff } from "../auth/roles";
 import { hut } from "../content/hutInfo";
 import "./landing.css"; // header and the .lp-btn styles
@@ -121,6 +122,8 @@ export default function Availability() {
       ),
     [slotsByDate, date]
   );
+
+  const selectedSlot = slotsOfDate.find((slot) => slot.time === time) ?? null;
 
   const guestCount = Number(guests);
   const guestsValid = /^\d+$/.test(guests.trim()) && guestCount >= 1;
@@ -316,6 +319,21 @@ export default function Availability() {
         {date && !slotsLoading && slotsOfDate.length === 0 && !slotsError && (
           <p className="av-note">There are no time slots on {formatDate(date)}. Try another date.</p>
         )}
+        {result?.slot && (
+          <section className="av-menu" aria-live="polite" aria-labelledby="av-menu-title">
+            <div className="av-menu__heading">
+              <span className="av-menu__eyebrow">For this time slot</span>
+              <h2 id="av-menu-title">Menu</h2>
+              <p>{formatDate(result.date)} · {formatSlot(result.slot)}</p>
+            </div>
+            {result.slot.textMenu?.trim() ? (
+              <MenuText text={result.slot.textMenu} />
+            ) : (
+              <p className="av-menu__empty">No menu has been published for this time slot yet.</p>
+            )}
+          </section>
+        )}
+
         {formError && (
           <p className="av-error" role="alert">
             {formError}
