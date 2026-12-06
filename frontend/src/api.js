@@ -157,6 +157,8 @@ export async function getAvailability() {
         start: toHutLocalIso(details.start_time),
         end: toHutLocalIso(details.end_time),
         availableSeats: slot.available_seats,
+        menuId: details.menu_id ?? slot.menu_id ?? null,
+        textMenu: details.text_menu ?? null,
       };
     })
   );
@@ -518,6 +520,29 @@ export async function createEmployeeSlot({ date, start, end, tables, sourceSlotI
 }
 
 // ----------------------------------
+// MENUS
+// ----------------------------------
+
+// The saved (reusable) menus, newest first. Staff only.
+export function getMenus() {
+  return request("/menus");
+}
+
+// Gives a slot its menu: a saved menu (sourceMenuId alone), or a text. A text that
+// differs from the saved menu it started from becomes a separate copy for this slot.
+export function setSlotMenu(slotId, { sourceMenuId = null, textMenu = null, predefined = false }) {
+  const body = { predefined };
+  if (sourceMenuId !== null && sourceMenuId !== undefined) body.source_menu_id = sourceMenuId;
+  if (textMenu !== null && textMenu !== undefined) body.text_menu = textMenu;
+  return request(`/slots/${slotId}/menu`, { method: "PUT", body: JSON.stringify(body) });
+}
+
+// Takes the menu away from a slot that has not started yet.
+export function removeSlotMenu(slotId) {
+  return request(`/slots/${slotId}/menu`, { method: "DELETE" });
+}
+
+// ----------------------------------
 // MY BOOKINGS
 // ----------------------------------
 
@@ -651,6 +676,10 @@ export async function findHikerByEmail(email) {
     throw new Error(message || "Could not look the hiker up.");
   }
   return data;
+}
+
+export async function searchHikers(text) {
+  return request(`/hikers/search?q=${encodeURIComponent(text)}&limit=10`);
 }
 
 // POST /booking/hiker/{id}: staff book a table on behalf of a hiker or guest.

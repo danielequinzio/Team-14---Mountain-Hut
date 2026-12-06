@@ -1588,19 +1588,48 @@ button:focus-visible {
   padding: 4px 0;
 }
 
-.allergy-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+/* Dietary | Allergy: the kind of one requirement */
+.requirement-kind {
+  display: inline-flex;
+  gap: 4px;
   margin-bottom: 14px;
-  color: var(--text-color, #e6edf3);
+  padding: 4px;
+  border: 1px solid var(--border-color, #64748b);
+  border-radius: 999px;
+  background: rgba(8, 14, 22, 0.55);
+}
+
+.requirement-kind-option {
+  position: relative;
+  padding: 7px 16px;
+  border-radius: 999px;
+  color: var(--muted-text, #cbd5e1);
+  font-size: 0.92rem;
   cursor: pointer;
 }
 
-.allergy-checkbox input {
-  width: 17px;
-  height: 17px;
-  accent-color: #d7a84b;
+/* the radio stays usable by keyboard and screen readers, only hidden from view */
+.requirement-kind-option input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+.requirement-kind-option--on {
+  background: #d7a84b;
+  color: #10161f;
+  font-weight: 600;
+}
+
+.requirement-kind-option--allergy.requirement-kind-option--on {
+  background: #e07a6a;
+}
+
+.requirement-kind-option:focus-within {
+  outline: 2px solid rgba(215, 168, 75, 0.45);
+  outline-offset: 1px;
 }
 
 .requirement-description-label {
@@ -1934,92 +1963,27 @@ p {
   text-wrap: pretty;
 }
 
-/* ---------- Hike registration (MH-20) ---------- */
-.hike-page { min-height: 100vh; }
-.hike-brand { color: inherit; text-decoration: none; }
-.hike-brand > span:last-child { display: block; }
-.hike-nav { display: flex; align-items: center; gap: clamp(12px, 2.5vw, 30px); }
-.hike-nav a { color: #cbd5e1; font-size: 13px; font-weight: 600; text-decoration: none; transition: color .15s ease; }
-.hike-nav a:hover, .hike-nav a[aria-current="page"] { color: #e7b96a; }
-.hike-content { max-width: 900px; }
-.hike-intro { align-items: center; }
-.hike-intro p { max-width: 680px; }
-.hike-form { display: grid; gap: 18px; }
-.hike-panel { padding: 27px; }
-.hike-panel .panel-heading { margin-bottom: 20px; }
-.hike-panel .panel-heading > div { align-items: center; }
-.hike-mode-switch { display: inline-flex; gap: 5px; padding: 4px; margin: 0 0 22px; border: 1px solid #46566a; border-radius: 11px; background: #101720; }
-.hike-mode-switch button { border: 0; border-radius: 8px; padding: 10px 15px; color: #cbd5e1; background: transparent; font-size: 13px; font-weight: 650; cursor: pointer; }
-.hike-mode-switch button.active { color: #101720; background: #e7b96a; }
-.hike-fields-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-.hike-field { display: flex; min-width: 0; flex-direction: column; gap: 8px; }
-.hike-field-wide { grid-column: 1 / -1; }
-.hike-field label { color: #e6edf3; font-size: 13px; font-weight: 650; }
-.hike-field label em { color: #e7b96a; font-style: normal; }
-.hike-field input, .hike-field select, .hike-field textarea, .hike-add-point input { width: 100%; min-height: 46px; border: 1px solid #526276; border-radius: 9px; padding: 11px 13px; color: #e6edf3; background: #101720; font: inherit; font-size: 14px; }
-.hike-field textarea { min-height: 98px; resize: vertical; line-height: 1.5; }
-.hike-field input:focus, .hike-field select:focus, .hike-field textarea:focus, .hike-add-point input:focus { outline: 2px solid #e7b96a; outline-offset: 1px; border-color: #e7b96a; }
-.hike-field input::placeholder, .hike-field textarea::placeholder, .hike-add-point input::placeholder { color: #8193ab; }
-.hike-field input[type="datetime-local"] { color-scheme: dark; }
-.popular-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 17px; padding: 17px; border: 1px solid #3c4b5e; border-radius: 11px; background: #141d28; }
-.popular-summary > div:not(.hike-point-chips) span, .my-hike-times span { display: block; margin-bottom: 6px; color: #9eacbd; font-size: 10px; font-weight: 750; letter-spacing: .12em; }
-.popular-summary > div strong, .my-hike-times strong { color: #e6edf3; font-size: 14px; }
-.popular-summary p { grid-column: 1 / -1; margin: 0; color: #cbd5e1; font-size: 13px; line-height: 1.55; }
-.hike-point-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 7px; }
-.hike-point-chips span { padding: 6px 9px; border: 1px solid #526276; border-radius: 999px; color: #cbd5e1; background: #1c2635; font-size: 11px; }
-.hike-section-copy, .hike-muted { margin: 0 0 14px; color: #aebdce; font-size: 13px; line-height: 1.55; }
-.hike-point-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.hike-point-option { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 10px 12px; border: 1px solid #3f4e60; border-radius: 9px; background: #141d28; cursor: pointer; }
-.hike-point-option input { width: 16px; height: 16px; accent-color: #e7b96a; }
-.hike-point-option span { flex: 1; font-size: 13px; }
-.hike-point-option small { color: #9eacbd; font-size: 10px; }
-.hike-add-point { display: flex; gap: 10px; margin-top: 14px; }
-.hike-add-point input { flex: 1; min-width: 0; }
-.hike-add-point .secondary-button { min-width: 112px; }
-.hike-safety-note { display: flex; gap: 11px; margin-top: 20px; padding: 14px 15px; border: 1px solid #665436; border-radius: 10px; color: #e7c98f; background: #241f16; }
-.hike-safety-note > span { font-size: 17px; line-height: 1.2; }
-.hike-safety-note p { margin: 0; color: #d7c7a6; font-size: 12px; line-height: 1.55; }
-.hike-alert { padding: 13px 15px; border-radius: 10px; font-size: 13px; line-height: 1.5; }
-.hike-alert.error { border: 1px solid #70434b; color: #ffaaaa; background: #2b1b20; }
-.hike-alert.success { border: 1px solid #35644e; color: #9ce2bc; background: #172b23; }
-.hike-submit-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.hike-submit-row .secondary-button { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 16px; border: 1px solid #8193ab; border-radius: 9px; color: #e6edf3; background: transparent; font-size: 13px; font-weight: 650; text-decoration: none; }
-.hike-submit-row .confirm-button { min-height: 46px; }
-.hike-submit-row .confirm-button:disabled { opacity: .55; }
-.hike-empty { padding: 46px 28px; text-align: center; }
-.hike-empty-icon { color: #e7b96a; font-size: 42px; }
-.hike-empty h2 { margin: 12px 0 8px; font-size: 21px; }
-.hike-empty p { max-width: 480px; margin: 0 auto 20px; color: #cbd5e1; font-size: 14px; line-height: 1.6; }
-.hike-empty .confirm-button { display: inline-flex; text-decoration: none; }
-.my-hikes-list { display: grid; gap: 15px; }
-.my-hike-card { padding: 23px 25px; }
-.my-hike-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; }
-.my-hike-heading h2 { margin: 6px 0 0; font-size: 20px; }
-.hike-status { padding: 6px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
-.hike-status.planned { border: 1px solid #665436; color: #e7c98f; background: #241f16; }
-.hike-status.arrived { border: 1px solid #35644e; color: #9ce2bc; background: #172b23; }
-.my-hike-destination { margin: 14px 0 5px; color: #cbd5e1; font-size: 13px; }
-.my-hike-destination strong { color: #e6edf3; }
-.my-hike-route { margin: 8px 0 0; color: #aebdce; font-size: 13px; line-height: 1.5; }
-.my-hike-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px; padding: 15px; border-radius: 10px; background: #141d28; }
-@media (max-width: 700px) {
-  .hike-nav { gap: 12px; }
-  .hike-nav a { font-size: 11px; }
-  .hike-brand strong { font-size: 10px; }
-  .hike-brand span:last-child > span { font-size: 10px; }
-  .hike-panel { padding: 20px; }
-  .hike-panel .panel-heading { display: block; }
-  .hike-panel .panel-heading .hint { display: block; margin: 9px 0 0 30px; }
-  .hike-fields-grid, .hike-point-list, .my-hike-times { grid-template-columns: 1fr; }
-  .popular-summary { grid-template-columns: 1fr; }
-  .popular-summary p, .popular-summary .hike-point-chips { grid-column: 1; }
+
+/* Menu details shown for the selected booking time slot */
+.slot-menu {
+  margin-top: 22px;
+  padding: 20px;
+  border: 1px solid rgba(231, 185, 106, 0.35);
+  border-radius: 14px;
+  background: rgba(231, 185, 106, 0.06);
 }
-@media (max-width: 480px) {
-  .topbar { height: auto; min-height: 70px; padding: 12px 14px; align-items: flex-start; gap: 10px; }
-  .hike-nav { flex-wrap: wrap; justify-content: flex-end; }
-  .hike-nav a { font-size: 10px; }
-  .hike-submit-row { align-items: stretch; flex-direction: column-reverse; }
-  .hike-submit-row > * { justify-content: center; }
-  .hike-add-point { flex-direction: column; }
-  .hike-add-point .secondary-button { min-height: 43px; }
+.slot-menu-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.slot-menu-heading h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.slot-menu-empty {
+  margin: 0;
+  color: #cbd5e1;
+  line-height: 1.6;
 }

@@ -1,0 +1,263 @@
+/* Staff "Repeat schedule" page. Every class starts with "rs-" so nothing clashes
+   with staff.css ("st-"), auth.css ("au-") or the other pages. The page also
+   reuses the "st-" header and the "au-" buttons. */
+
+/* ---------- The two cards: week to copy, and where to copy it ---------- */
+
+.rs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 36px;
+}
+
+.rs-card {
+  padding: 24px;
+  border: 1px solid #64748b;
+  border-radius: 14px;
+  background: #161e29;
+}
+
+.rs-card h2 {
+  margin: 0 0 16px;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Fields ---------- */
+
+.rs-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.rs-field label {
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rs-field input {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #64748b;
+  border-radius: 10px;
+  background: #1c2635;
+  color: #e6edf3;
+  font: inherit;
+  font-size: 16px;
+  color-scheme: dark;
+}
+
+.rs-field input:hover {
+  border-color: #8193ab;
+}
+
+.rs-field input:focus-visible {
+  outline: 2px solid #e7b96a;
+  outline-offset: 3px;
+}
+
+.rs-range {
+  margin: 0 0 12px;
+  color: #e6edf3;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* ---------- Notes under the fields ---------- */
+
+.rs-note {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px dashed #64748b;
+  border-radius: 10px;
+  color: #cbd5e1;
+  font-size: 16px;
+  line-height: 1.6;
+  max-width: 65ch;
+}
+
+.rs-note strong {
+  color: #e6edf3;
+}
+
+.rs-note--warn {
+  border-color: rgba(231, 185, 106, 0.4);
+  background: rgba(231, 185, 106, 0.1);
+  color: #e7b96a;
+}
+
+.rs-note--warn strong {
+  color: #e7b96a;
+}
+
+.rs-note--error {
+  border-color: #6b2f2b;
+  background: rgba(200, 86, 79, 0.08);
+  color: #f0b4af;
+}
+
+/* ---------- Preview of the week to copy ---------- */
+
+.rs-days {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rs-day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid #64748b;
+  border-radius: 10px;
+  background: #1c2635;
+}
+
+.rs-day-name {
+  flex: 0 0 96px;
+  color: #e6edf3;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.rs-day-empty {
+  color: #cbd5e1;
+  font-size: 16px;
+}
+
+.rs-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rs-time {
+  padding: 5px 11px;
+  border: 1px solid #64748b;
+  border-radius: 999px;
+  background: #243042;
+  color: #e6edf3;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* ---------- Problems, banners and the confirmation ---------- */
+
+.rs-problems {
+  margin: 24px 0 0;
+  padding: 14px 18px 14px 36px;
+  border: 1px solid rgba(231, 185, 106, 0.4);
+  border-radius: 10px;
+  background: rgba(231, 185, 106, 0.1);
+  color: #e7b96a;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.rs-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+  padding: 16px 18px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.rs-banner p {
+  margin: 0;
+  max-width: 65ch;
+}
+
+.rs-banner a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.rs-banner a:focus-visible {
+  outline: 2px solid #e7b96a;
+  outline-offset: 3px;
+}
+
+.rs-banner--success {
+  border-color: rgba(107, 201, 141, 0.35);
+  background: rgba(107, 201, 141, 0.1);
+  color: #6bc98d;
+}
+
+.rs-banner--error {
+  border-color: #6b2f2b;
+  background: rgba(200, 86, 79, 0.08);
+  color: #f0b4af;
+}
+
+.rs-confirm {
+  margin-top: 24px;
+  padding: 24px;
+  border: 1px solid #e7b96a;
+  border-radius: 14px;
+  background: #161e29;
+}
+
+.rs-confirm h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.rs-confirm h2:focus-visible {
+  outline: 2px solid #e7b96a;
+  outline-offset: 3px;
+}
+
+.rs-confirm p {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 16px;
+  line-height: 1.6;
+  max-width: 65ch;
+}
+
+.rs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.rs-confirm .rs-actions {
+  margin-top: 18px;
+}
+
+.rs-actions .au-btn {
+  min-height: 44px;
+}
+
+.rs-actions .au-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- Narrow screens ---------- */
+
+@media (max-width: 720px) {
+  .rs-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rs-day-name {
+    flex-basis: 100%;
+  }
+}

@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import NavBar from "../components/NavBar";
+import MenuText from "../components/MenuText";
+import SlotMenuField, { EMPTY_MENU_CHOICE } from "../components/SlotMenuField";
+import { getMenus, removeSlotMenu, setSlotMenu } from "../api";
 import { getSlot, listSlots, listTables } from "../staff/slotsApi";
 import {
   addDays,
@@ -13,6 +16,7 @@ import {
   summariseSlot,
   todayInHut,
 } from "../staff/slotUtils";
+import { menuRequest } from "../staff/menuFormat";
 import "../auth/auth.css";
 import "../staff/staff.css";
 
@@ -37,7 +41,7 @@ export default function StaffSlots() {
     listSlots({ fromDate: today })
       .then((upcoming) => {
         if (cancelled) return;
-        const days = upcoming.map((slot) => hutDay(slot.start_time)).sort();
+        const days = upcoming.map((slot) => hutDay(slot.start_time)).sort((a, b) => a.localeCompare(b));
         setDay(days[0] ?? today);
       })
       .catch(() => {
@@ -86,6 +90,30 @@ export default function StaffSlots() {
   useEffect(() => {
     if (day) loadDay(day);
   }, [day, loadDay]);
+
+  // a slot's menu was saved or removed: show it without loading the whole day again
+  function changeSlotMenu(slotId, menu) {
+    setSlots((current) => current.map((slot) => (slot.id === slotId ? { ...slot, menu } : slot)));
+  }
+
+  // The saved menus (GET /menus), shared by every slot card. Loaded the first time
+  // someone adds or edits a menu, not on every page visit.
+  const [menus, setMenus] = useState({ status: "idle", list: [], error: "" });
+
+  const loadMenus = useCallback(() => {
+    setMenus((current) => ({ ...current, status: "loading", error: "" }));
+    getMenus()
+      .then((list) => setMenus({ status: "ready", list: list || [], error: "" }))
+      .catch((caught) =>
+        setMenus({ status: "error", list: [], error: caught?.message || "The saved menus could not be loaded." }),
+      );
+  }, []);
+
+  const ensureMenus = useCallback(() => {
+    if (menus.status === "idle" || menus.status === "error") loadMenus();
+  }, [menus.status, loadMenus]);
+
+  const menuSource = { menus, loadMenus, ensureMenus };
 
   function changeDay(next) {
     if (next && isValidDay(next)) setDay(next);
@@ -161,6 +189,9 @@ export default function StaffSlots() {
             <Link to="/staff/reserve" className="au-btn au-btn--ghost">
               Reserve for hiker
             </Link>
+            <Link to="/staff/repeat-schedule" className="au-btn au-btn--ghost">
+              Repeat schedule
+            </Link>
             <Link to="/staff/define-slot" className="au-btn au-btn--primary">
               Define slot
             </Link>
@@ -226,7 +257,7 @@ export default function StaffSlots() {
 
             <ul className="st-slots">
               {slots.map((slot) => (
-                <SlotCard key={slot.id} slot={slot} />
+                <SlotCard key={slot.id} slot={slot} onMenuChange={changeSlotMenu} menuSource={menuSource} />
               ))}
             </ul>
           </>
@@ -236,7 +267,7 @@ export default function StaffSlots() {
   );
 }
 
-function SlotCard({ slot }) {
+function SlotCard({ slot, onMenuChange, menuSource }) {
   const [open, setOpen] = useState(false);
   const panelId = `st-tables-${slot.id}`;
 
@@ -301,7 +332,7 @@ function SlotCard({ slot }) {
             aria-controls={panelId}
             onClick={() => setOpen((current) => !current)}
           >
-            {open ? "Hide tables" : "Show tables"}
+            {open ? "Hide details" : "Show details"}
           </button>
 
           {open && (
@@ -326,6 +357,155 @@ function SlotCard({ slot }) {
           )}
         </>
       )}
+
+      {(open || slot.tables.length === 0) && (
+        <SlotMenu slot={slot} onMenuChange={onMenuChange} menuSource={menuSource} />
+      )}
     </li>
+  );
+}
+
+// The menu of one slot. Staff can add, change or remove it until the slot starts;
+// after that it stays as it was. Changing it only changes this slot.
+// While editing, staff can pick a saved menu or write a new one (the same field
+// as the "Define slot" form).
+function SlotMenu({ slot, onMenuChange, menuSource }) {
+  const { menus, loadMenus, ensureMenus } = menuSource;
+  const [mode, setMode] = useState("view"); // view | edit | confirmRemove
+  const [choice, setChoice] = useState(EMPTY_MENU_CHOICE);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState(null); // { tone: "error" | "ok", text }
+  const canChange = new Date(slot.start).getTime() > Date.now();
+
+  // "Use a saved menu" opened before the list arrived: select the first one once it does
+  useEffect(() => {
+    if (mode === "edit" && choice.mode === "saved" && !choice.sourceMenuId && menus.list.length > 0) {
+      setChoice((current) => ({ ...current, sourceMenuId: menus.list[0].id }));
+    }
+  }, [mode, choice.mode, choice.sourceMenuId, menus.list]);
+
+  function startEdit() {
+    ensureMenus();
+    // a slot with a menu starts from its text; a slot without one starts from the saved menus
+    setChoice(
+      slot.menu
+        ? { ...EMPTY_MENU_CHOICE, mode: "new", text: slot.menu }
+        : { ...EMPTY_MENU_CHOICE, mode: "saved", sourceMenuId: menus.list[0]?.id ?? "" },
+    );
+    setMessage(null);
+    setMode("edit");
+  }
+
+  function cancel() {
+    setMode("view");
+    setMessage(null);
+  }
+
+  async function save() {
+    const request = menuRequest(choice);
+    if (request.error) {
+      setMessage({ tone: "error", text: request.error });
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    try {
+      const saved = await setSlotMenu(slot.id, request.payload);
+      const chosen = menus.list.find((menu) => String(menu.id) === String(choice.sourceMenuId));
+      const shown = choice.mode === "saved" ? chosen?.text_menu : choice.text.trim();
+      onMenuChange(slot.id, saved?.text_menu ?? shown ?? null);
+      // a menu saved as reusable must appear in the list of the other cards too
+      if (request.payload.predefined) loadMenus();
+      setMode("view");
+      setMessage({ tone: "ok", text: "Menu saved for this slot." });
+    } catch (caught) {
+      setMessage({ tone: "error", text: caught?.message || "The menu could not be saved. Try again." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await removeSlotMenu(slot.id);
+      onMenuChange(slot.id, null);
+      setMode("view");
+      setMessage({ tone: "ok", text: "Menu removed from this slot." });
+    } catch (caught) {
+      setMode("view");
+      setMessage({ tone: "error", text: caught?.message || "The menu could not be removed. Try again." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="me-slot-menu">
+      <h4>Menu</h4>
+
+      {mode === "edit" ? (
+        <div className="me-slot-edit">
+          <SlotMenuField
+            idPrefix={`st-slot-menu-${slot.id}`}
+            hideNone
+            value={choice}
+            onChange={setChoice}
+            menus={menus}
+            onReload={loadMenus}
+            disabled={busy}
+          />
+          <p className="me-note">Only this slot changes. Other slots that use the same menu keep theirs.</p>
+          <div className="me-slot-actions">
+            <button type="button" className="me-btn me-btn--primary" onClick={save} disabled={busy}>
+              {busy ? "Saving…" : "Save menu"}
+            </button>
+            <button type="button" className="me-btn me-btn--ghost" onClick={cancel} disabled={busy}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {slot.menu ? <MenuText text={slot.menu} /> : <p className="st-hint">No menu yet.</p>}
+
+          {canChange && mode === "view" && (
+            <div className="me-slot-actions">
+              <button type="button" className="me-btn me-btn--ghost" onClick={startEdit} disabled={busy}>
+                {slot.menu ? "Edit menu" : "Add menu"}
+              </button>
+              {slot.menu && (
+                <button type="button" className="me-btn me-btn--danger" onClick={() => { setMessage(null); setMode("confirmRemove"); }} disabled={busy}>
+                  Remove menu
+                </button>
+              )}
+            </div>
+          )}
+
+          {canChange && mode === "confirmRemove" && (
+            <div className="me-confirm" role="alertdialog" aria-label="Remove the menu from this slot">
+              <p>Remove the menu from this slot? Hikers will no longer see it.</p>
+              <div className="me-slot-actions">
+                <button type="button" className="me-btn me-btn--danger" onClick={remove} disabled={busy}>
+                  {busy ? "Removing…" : "Remove"}
+                </button>
+                <button type="button" className="me-btn me-btn--ghost" onClick={cancel} disabled={busy}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!canChange && <p className="me-note me-slot-locked">Menus can't be changed once the slot has started.</p>}
+        </>
+      )}
+
+      {message && (
+        <p className={`me-note ${message.tone === "error" ? "me-note--error" : "me-note--ok"}`} role={message.tone === "error" ? "alert" : "status"}>
+          {message.text}
+        </p>
+      )}
+    </div>
   );
 }

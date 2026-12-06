@@ -5,7 +5,7 @@ import { resolveAfterLogin } from "../auth/roles";
 import AuthLayout from "../components/AuthLayout";
 import FormField, { PasswordField } from "../components/FormField";
 
-const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
+const EMAIL_PATTERN = /^[^\s@]+@([^\s@.]+\.)+[^\s@.]+$/;
 
 function validate(email, password) {
   const errors = {};
