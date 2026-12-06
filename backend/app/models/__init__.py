@@ -10,7 +10,18 @@ from app.models.booking import (
     TableSeats,
 )
 from app.models.booking_requirement import BookingRequirement, BookingRequirementCreate
-from app.models.slot import Slot, SlotAvailability, SlotCreate, SlotDetail, SlotTable, SlotTableInfo
+from app.models.hike import ActiveHikePublic, Hike, HikeCopy, HikeCreate, HikePoint, HikePublic, Point, PointCreate, PointPublic, PopularHikeCreate, PopularHikePublic
+from app.models.menu import Menu, MenuCreate, MenuPatch, PublicMenu, SlotMenuUpdate
+from app.models.slot import (
+    CopyWeekScheduleRequest,
+    Slot,
+    SlotAvailability,
+    SlotCreate,
+    SlotDetail,
+    SlotListItem,
+    SlotTable,
+    SlotTableInfo,
+)
 from app.models.table import CopySlotRequest, SlotTablesAdd, Table, TableCreate
 from app.models.user import (
     CurrentUser,
@@ -26,6 +37,7 @@ from app.models.user import (
 
 __all__ = [
     "AvailabilityResponse",
+    "ActiveHikePublic",
     "Booking",
     "BookingCreate",
     "BookingTable",
@@ -33,8 +45,24 @@ __all__ = [
     "ChangePasswordRequest",
     "BookingRequirement",
     "BookingRequirementCreate",
+    "CopyWeekScheduleRequest",
     "CurrentUser",
+    "Hike",
+    "HikeCopy",
+    "HikeCreate",
+    "HikePoint",
+    "HikePublic",
+    "Point",
+    "PointCreate",
+    "PointPublic",
+    "PopularHikeCreate",
+    "PopularHikePublic",
     "LoginRequest",
+    "Menu",
+    "MenuCreate",
+    "MenuPatch",
+    "PublicMenu",
+    "SlotMenuUpdate",
     "RegisterRequest",
     "ResetData",
     "ResetPasswordRequest",
@@ -43,6 +71,7 @@ __all__ = [
     "SlotAvailability",
     "SlotCreate",
     "SlotDetail",
+    "SlotListItem",
     "SlotTable",
     "SlotTableInfo",
     "SlotTablesAdd",

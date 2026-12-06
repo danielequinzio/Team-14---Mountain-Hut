@@ -16,6 +16,7 @@ from app.routers.slot import (
     create_slot,
     get_configured_slot,
     list_configured_slots, copy_slot_tables,
+    list_week_slots,
 )
 
 
@@ -56,23 +57,40 @@ class FakeSession:
         obj.id = 1
 
 
-def make_slot(slot_id, day=1, hour=12):
+def make_slot(slot_id, day=1, hour=12, menu_id=None):
     start = datetime(2030, 1, day, hour, 0, tzinfo=HUT_TIMEZONE)
-    return Slot(id=slot_id, start_time=start, end_time=start.replace(hour=hour + 1), created_by=5)
+    return Slot(
+        id=slot_id,
+        start_time=start,
+        end_time=start.replace(hour=hour + 1),
+        created_by=5,
+        menu_id=menu_id,
+    )
 
 
 def list_slots(session, date=None, from_date=None, to_date=None):
     # the query params must be passed explicitly: their defaults are Query objects, not None
     return list_configured_slots(session, USER, date=date, from_date=from_date, to_date=to_date)
 
+def week_slots(session, date):
+    # the query param must be passed explicitly: its default is a Query object
+    return list_week_slots(session, USER, date=date)
+
 
 # ---------- GET /slots ----------
 
 def test_list_configured_slots_returns_all_without_filters():
-    slots = [make_slot(1, day=1), make_slot(2, day=2), make_slot(3, day=3)]
+    slots = [
+        make_slot(1, day=1),
+        make_slot(2, day=2, menu_id=17),
+        make_slot(3, day=3),
+    ]
     session = FakeSession(results=[slots])
 
-    assert [s.id for s in list_slots(session)] == [1, 2, 3]
+    result = list_slots(session)
+
+    assert [s.id for s in result] == [1, 2, 3]
+    assert [s.menu_id for s in result] == [-1, 17, -1]
 
 
 def test_list_configured_slots_filters_by_date():
@@ -113,7 +131,11 @@ def test_list_configured_slots_uses_hut_timezone_for_the_date():
     slot = Slot(id=1, start_time=start, end_time=start, created_by=5)
     session = FakeSession(results=[[slot]])
 
-    assert list_slots(session, date=date(2030, 1, 2)) == [slot]
+    result = list_slots(session, date=date(2030, 1, 2))
+
+    assert len(result) == 1
+    assert result[0].id == slot.id
+    assert result[0].menu_id == -1
 
 
 def test_list_configured_slots_treats_naive_datetimes_as_hut_time():
@@ -121,7 +143,11 @@ def test_list_configured_slots_treats_naive_datetimes_as_hut_time():
     slot = Slot(id=1, start_time=start, end_time=start, created_by=5)
     session = FakeSession(results=[[slot]])
 
-    assert list_slots(session, date=date(2030, 1, 1)) == [slot]
+    result = list_slots(session, date=date(2030, 1, 1))
+
+    assert len(result) == 1
+    assert result[0].id == slot.id
+    assert result[0].menu_id == -1
 
 
 def test_list_configured_slots_returns_empty_when_nothing_matches():
@@ -164,6 +190,49 @@ def test_get_configured_slot_raises_for_unknown_slot():
 
     assert exc.value.status_code == 404
     assert exc.value.detail == "Slot not found"
+
+
+# ---------- GET /slots/week ----------
+
+def test_list_week_slots_returns_monday_to_sunday_only():
+    # Jan 7 2030 is a monday: the week is Jan 7 - Jan 13
+    slots = [make_slot(day, day=day) for day in (6, 7, 10, 13, 14)]
+    session = FakeSession(results=[slots])
+
+    result = week_slots(session, date(2030, 1, 10))
+
+    assert [s.id for s in result] == [7, 10, 13]
+
+
+@pytest.mark.parametrize("day", [7, 10, 13], ids=["monday", "wednesday", "sunday"])
+def test_list_week_slots_any_day_gives_the_same_week(day):
+    slots = [make_slot(d, day=d) for d in (6, 7, 13, 14)]
+    session = FakeSession(results=[slots])
+
+    assert [s.id for s in week_slots(session, date(2030, 1, day))] == [7, 13]
+
+
+def test_list_week_slots_week_across_two_years():
+    # Jan 1 2030 is a tuesday: the week is Dec 31 2029 - Jan 6 2030
+    def slot_on(slot_id, year, month, day):
+        start = datetime(year, month, day, 12, 0, tzinfo=HUT_TIMEZONE)
+        return Slot(id=slot_id, start_time=start, end_time=start.replace(hour=13), created_by=5)
+
+    slots = [
+        slot_on(1, 2029, 12, 30),
+        slot_on(2, 2029, 12, 31),
+        slot_on(3, 2030, 1, 6),
+        slot_on(4, 2030, 1, 7),
+    ]
+    session = FakeSession(results=[slots])
+
+    assert [s.id for s in week_slots(session, date(2030, 1, 1))] == [2, 3]
+
+
+def test_list_week_slots_returns_empty_when_week_has_no_slots():
+    session = FakeSession(results=[[make_slot(1, day=1)]])
+
+    assert week_slots(session, date(2030, 1, 10)) == []
 
 
 # ---------- POST /slots ----------

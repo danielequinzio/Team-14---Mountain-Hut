@@ -1,15 +1,13 @@
 from datetime import date, datetime, time, timedelta
 from dataclasses import dataclass
-from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from sqlmodel import Session, select
 
 from app.models import Booking, BookingTable, Slot, SlotTable, Table, User
+from app.services.slot import HUT_TIMEZONE, hut_time as _hut_time, slot_end, slot_start
 
 from itertools import combinations
-
-HUT_TIMEZONE = ZoneInfo("Europe/Rome")
 
 
 @dataclass(frozen=True)
@@ -22,20 +20,6 @@ class TableAvailability:
 
 def _slot_datetime(data_date: date, data_time: time) -> datetime:
     return datetime.combine(data_date, data_time, HUT_TIMEZONE)
-
-
-def _hut_time(value: datetime) -> datetime:
-    if value.tzinfo is None:
-        return value.replace(tzinfo=HUT_TIMEZONE)
-    return value.astimezone(HUT_TIMEZONE)
-
-
-def slot_start(slot: Slot) -> datetime:
-    return _hut_time(slot.start_time)
-
-
-def slot_end(slot: Slot) -> datetime:
-    return _hut_time(slot.end_time)
 
 
 def ensure_change_allowed(slot: Slot) -> None:

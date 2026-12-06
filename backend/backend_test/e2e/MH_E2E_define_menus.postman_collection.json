@@ -1,0 +1,2174 @@
+{
+	"info": {
+		"name": "Mountain Hut - E2E define menus",
+		"description": "End-to-end scenario for MH-10, defining the menus of the slots, run against the real running server.\n\nThe staff, the hiker Anna and the past slots come from the seed, so start the server on a seeded db. For example, from the backend folder:\n\n    DATABASE_URL=sqlite:////tmp/mh_e2e.db SEED_DATA=true fastapi dev app/main.py\n\nThen run the collection in order with the Collection Runner or:\n\n    newman run MH_E2E_define_menus.postman_collection.json\n\nWhat it checks: who may use the menu routes (401 / 403, reading a menu is public); creating a saved menu and its validation; giving the same saved menu to two slots; that changing the text on one slot gives that slot its own copy and leaves the other slot and the saved menu untouched; removing the menu of a slot; that the menu of a past slot cannot be set or removed (400); and that a saved menu used by a slot cannot be changed or deleted (409) while an unused one can.\n\nEvery run uses its own texts and a day far in the future, so it can be repeated on the same db. There is no route to delete a slot, so the two slots of a run stay in the db; the menus are deleted at the end.\nChange `baseUrl` in the collection variables if the server is not on localhost:8000.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "01 - Who can use the menu routes",
+			"item": [
+				{
+					"name": "1. Nobody is logged in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"The server answers\", () => {",
+									"    pm.expect(pm.response.code).to.be.below(500);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/logout",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"logout"
+							]
+						}
+					}
+				},
+				{
+					"name": "2. Not logged in: the saved menus are refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 401\", () => {",
+									"    pm.response.to.have.status(401);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/menus",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus"
+							]
+						}
+					}
+				},
+				{
+					"name": "3. Not logged in: creating a menu is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 401\", () => {",
+									"    pm.response.to.have.status(401);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/menus",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"text_menu\": \"no\"\n}"
+						}
+					}
+				},
+				{
+					"name": "4. Not logged in: changing the menu of a slot is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 401\", () => {",
+									"    pm.response.to.have.status(401);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/1/menu",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"1",
+								"menu"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"text_menu\": \"no\"\n}"
+						}
+					}
+				},
+				{
+					"name": "5. Anna (a hiker) logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"anna.rossi@mail.example\",\n  \"password\": \"hiker\"\n}"
+						}
+					}
+				},
+				{
+					"name": "6. A hiker cannot list the saved menus",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 403\", () => {",
+									"    pm.response.to.have.status(403);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/menus",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus"
+							]
+						}
+					}
+				},
+				{
+					"name": "7. A hiker cannot create a menu",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 403\", () => {",
+									"    pm.response.to.have.status(403);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/menus",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"text_menu\": \"no\"\n}"
+						}
+					}
+				},
+				{
+					"name": "8. A hiker cannot change a saved menu",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 403\", () => {",
+									"    pm.response.to.have.status(403);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/menus/1",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus",
+								"1"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"text_menu\": \"no\"\n}"
+						}
+					}
+				},
+				{
+					"name": "9. A hiker cannot delete a saved menu",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 403\", () => {",
+									"    pm.response.to.have.status(403);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/menus/1",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus",
+								"1"
+							]
+						}
+					}
+				},
+				{
+					"name": "10. A hiker cannot set the menu of a slot",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 403\", () => {",
+									"    pm.response.to.have.status(403);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/1/menu",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"1",
+								"menu"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"text_menu\": \"no\"\n}"
+						}
+					}
+				},
+				{
+					"name": "11. A hiker cannot remove the menu of a slot",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 403\", () => {",
+									"    pm.response.to.have.status(403);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots/1/menu",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"1",
+								"menu"
+							]
+						}
+					}
+				},
+				{
+					"name": "12. A hiker can read a menu",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"A hiker can read a single menu (it is public)\", () => {",
+									"    pm.expect(pm.response.json().text_menu).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/menus/1",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus",
+								"1"
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "02 - Create a saved menu",
+			"item": [
+				{
+					"name": "1. The employee logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"giulia.ferrero@rifugio.example\",\n  \"password\": \"employee\"\n}"
+						}
+					}
+				},
+				{
+					"name": "2. The employee creates a saved menu",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// Every run uses its own texts and its own days far in the future, so it can be repeated on the same db.",
+									"const now = Date.now();",
+									"const day = 24 * 60 * 60 * 1000;",
+									"const offset = 60 + (Math.floor(now / 1000) % 3000);   // a different day for every second",
+									"const base = new Date(now + offset * day);",
+									"const ymd = base.toISOString().slice(0, 10);",
+									"pm.collectionVariables.set(\"stamp\", String(now));",
+									"pm.collectionVariables.set(\"aStart\", ymd + \"T12:00:00Z\");",
+									"pm.collectionVariables.set(\"aEnd\", ymd + \"T13:30:00Z\");",
+									"pm.collectionVariables.set(\"bStart\", ymd + \"T14:00:00Z\");",
+									"pm.collectionVariables.set(\"bEnd\", ymd + \"T15:30:00Z\");",
+									"pm.collectionVariables.set(\"longText\", \"x\".repeat(2001));"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 201\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test(\"The saved menu is returned, ready to be edited\", () => {",
+									"    const menu = pm.response.json();",
+									"    pm.expect(menu.id).to.be.a(\"number\");",
+									"    pm.expect(menu.text_menu).to.eql(\"E2E menu \" + v(\"stamp\"));",
+									"    pm.expect(menu.predefined).to.eql(true);",
+									"    pm.expect(menu.is_editable).to.eql(true);",
+									"    set(\"menuId\", menu.id);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/menus",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"text_menu\": \"E2E menu {{stamp}}\",\n  \"predefined\": true\n}"
+						}
+					}
+				},
+				{
+					"name": "3. An empty menu is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 422\", () => {",
+									"    pm.response.to.have.status(422);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/menus",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"text_menu\": \"   \"\n}"
+						}
+					}
+				},
+				{
+					"name": "4. A menu longer than 2000 characters is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 422\", () => {",
+									"    pm.response.to.have.status(422);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/menus",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"text_menu\": \"{{longText}}\"\n}"
+						}
+					}
+				},
+				{
+					"name": "5. The saved menu is in the list and can be changed",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"The saved menu is in the list (can still be changed)\", () => {",
+									"    const menu = pm.response.json().find((m) => m.id === Number(v(\"menuId\")));",
+									"    pm.expect(menu, \"saved menu\").to.be.an(\"object\");",
+									"    pm.expect(menu.is_editable).to.eql(true);",
+									"    pm.expect(menu.text_menu).to.eql(\"E2E menu \" + v(\"stamp\"));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/menus",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus"
+							]
+						}
+					}
+				},
+				{
+					"name": "6. The saved menu can be read by its id",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"The menu can be read by its id\", () => {",
+									"    const menu = pm.response.json();",
+									"    pm.expect(menu.id).to.eql(Number(v(\"menuId\")));",
+									"    pm.expect(menu.text_menu).to.eql(\"E2E menu \" + v(\"stamp\"));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/menus/{{menuId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus",
+								"{{menuId}}"
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "03 - Give the menu to two slots",
+			"item": [
+				{
+					"name": "1. Slot A (12:00) is created",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 201\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test(\"The slot is created\", () => {",
+									"    const slot = pm.response.json();",
+									"    pm.expect(slot.id).to.be.a(\"number\");",
+									"    pm.expect(slot.menu_id).to.eql(null);",
+									"    set(\"slotAId\", slot.id);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"start_time\": \"{{aStart}}\",\n  \"end_time\": \"{{aEnd}}\"\n}"
+						}
+					}
+				},
+				{
+					"name": "2. Slot B (14:00) is created",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 201\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test(\"The slot is created\", () => {",
+									"    const slot = pm.response.json();",
+									"    pm.expect(slot.id).to.be.a(\"number\");",
+									"    pm.expect(slot.menu_id).to.eql(null);",
+									"    set(\"slotBId\", slot.id);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"start_time\": \"{{bStart}}\",\n  \"end_time\": \"{{bEnd}}\"\n}"
+						}
+					}
+				},
+				{
+					"name": "3. Slot A gets the saved menu",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"The slot is given the saved menu itself, not a copy\", () => {",
+									"    const menu = pm.response.json();",
+									"    pm.expect(menu.id).to.eql(Number(v(\"menuId\")));",
+									"    pm.expect(menu.text_menu).to.eql(\"E2E menu \" + v(\"stamp\"));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/{{slotAId}}/menu",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"{{slotAId}}",
+								"menu"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"source_menu_id\": {{menuId}}\n}"
+						}
+					}
+				},
+				{
+					"name": "4. Slot B gets the same saved menu",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"The slot is given the saved menu itself, not a copy\", () => {",
+									"    const menu = pm.response.json();",
+									"    pm.expect(menu.id).to.eql(Number(v(\"menuId\")));",
+									"    pm.expect(menu.text_menu).to.eql(\"E2E menu \" + v(\"stamp\"));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/{{slotBId}}/menu",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"{{slotBId}}",
+								"menu"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"source_menu_id\": {{menuId}}\n}"
+						}
+					}
+				},
+				{
+					"name": "5. A saved menu used by a slot is locked",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"The saved menu is in the list (is used by a slot, so it is locked)\", () => {",
+									"    const menu = pm.response.json().find((m) => m.id === Number(v(\"menuId\")));",
+									"    pm.expect(menu, \"saved menu\").to.be.an(\"object\");",
+									"    pm.expect(menu.is_editable).to.eql(false);",
+									"    pm.expect(menu.text_menu).to.eql(\"E2E menu \" + v(\"stamp\"));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/menus",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus"
+							]
+						}
+					}
+				},
+				{
+					"name": "6. Anna (a hiker) logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"anna.rossi@mail.example\",\n  \"password\": \"hiker\"\n}"
+						}
+					}
+				},
+				{
+					"name": "7. Anna sees the menu of slot A",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Slot A shows the menu\", () => {",
+									"    const text = pm.response.json().text_menu;",
+									"    pm.expect(text === undefined ? null : text).to.eql(\"E2E menu \" + v(\"stamp\"));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slot/{{slotAId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slot",
+								"{{slotAId}}"
+							]
+						}
+					}
+				},
+				{
+					"name": "8. Anna sees the menu of slot B",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Slot B shows the menu\", () => {",
+									"    const text = pm.response.json().text_menu;",
+									"    pm.expect(text === undefined ? null : text).to.eql(\"E2E menu \" + v(\"stamp\"));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slot/{{slotBId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slot",
+								"{{slotBId}}"
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "04 - Change the menu of one slot only",
+			"item": [
+				{
+					"name": "1. The employee logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"giulia.ferrero@rifugio.example\",\n  \"password\": \"employee\"\n}"
+						}
+					}
+				},
+				{
+					"name": "2. The text of slot A is changed",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"The slot gets its own new menu\", () => {",
+									"    const menu = pm.response.json();",
+									"    pm.expect(menu.id).to.not.eql(Number(v(\"menuId\")));",
+									"    pm.expect(menu.text_menu).to.eql(\"E2E changed \" + v(\"stamp\"));",
+									"    pm.expect(menu.predefined).to.eql(false);",
+									"    set(\"copyId\", menu.id);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/{{slotAId}}/menu",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"{{slotAId}}",
+								"menu"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"source_menu_id\": {{menuId}},\n  \"text_menu\": \"E2E changed {{stamp}}\"\n}"
+						}
+					}
+				},
+				{
+					"name": "3. Slot A shows the new text",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Slot A shows the changed menu\", () => {",
+									"    const text = pm.response.json().text_menu;",
+									"    pm.expect(text === undefined ? null : text).to.eql(\"E2E changed \" + v(\"stamp\"));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slot/{{slotAId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slot",
+								"{{slotAId}}"
+							]
+						}
+					}
+				},
+				{
+					"name": "4. Slot B still has the original text",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Slot B is not affected\", () => {",
+									"    const text = pm.response.json().text_menu;",
+									"    pm.expect(text === undefined ? null : text).to.eql(\"E2E menu \" + v(\"stamp\"));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slot/{{slotBId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slot",
+								"{{slotBId}}"
+							]
+						}
+					}
+				},
+				{
+					"name": "5. The saved menu is not changed",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"The saved menu has not changed\", () => {",
+									"    pm.expect(pm.response.json().find((m) => m.id === Number(v(\"menuId\"))).text_menu).to.eql(\"E2E menu \" + v(\"stamp\"));",
+									"});",
+									"",
+									"pm.test(\"The slot's own menu is not offered as a saved menu\", () => {",
+									"    pm.expect(pm.response.json().map((m) => m.id)).to.not.include(Number(v(\"copyId\")));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/menus",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus"
+							]
+						}
+					}
+				},
+				{
+					"name": "6. A change with no text and no menu is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 422\", () => {",
+									"    pm.response.to.have.status(422);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/{{slotAId}}/menu",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"{{slotAId}}",
+								"menu"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{}"
+						}
+					}
+				},
+				{
+					"name": "7. An unknown saved menu is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 404\", () => {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/{{slotAId}}/menu",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"{{slotAId}}",
+								"menu"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"source_menu_id\": 999999\n}"
+						}
+					}
+				},
+				{
+					"name": "8. An unknown slot is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 404\", () => {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/999999/menu",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"999999",
+								"menu"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"text_menu\": \"no\"\n}"
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "05 - Remove the menu of a slot",
+			"item": [
+				{
+					"name": "1. The menu of slot A is removed",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 204\", () => {",
+									"    pm.response.to.have.status(204);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots/{{slotAId}}/menu",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"{{slotAId}}",
+								"menu"
+							]
+						}
+					}
+				},
+				{
+					"name": "2. Slot A has no menu",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Slot A has no menu\", () => {",
+									"    const text = pm.response.json().text_menu;",
+									"    pm.expect(text === undefined ? null : text).to.eql(null);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slot/{{slotAId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slot",
+								"{{slotAId}}"
+							]
+						}
+					}
+				},
+				{
+					"name": "3. Slot B keeps its menu",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Slot B is not affected\", () => {",
+									"    const text = pm.response.json().text_menu;",
+									"    pm.expect(text === undefined ? null : text).to.eql(\"E2E menu \" + v(\"stamp\"));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slot/{{slotBId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slot",
+								"{{slotBId}}"
+							]
+						}
+					}
+				},
+				{
+					"name": "4. Removing it again is fine",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 204\", () => {",
+									"    pm.response.to.have.status(204);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots/{{slotAId}}/menu",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"{{slotAId}}",
+								"menu"
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "06 - Past slots are locked",
+			"item": [
+				{
+					"name": "1. The staff look for a slot in the past",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"The staff can list the slots, a past one exists\", () => {",
+									"    const past = pm.response.json().find((s) => new Date(s.start_time).getTime() < Date.now());",
+									"    pm.expect(past, \"a slot in the past\").to.be.an(\"object\");",
+									"    set(\"pastSlotId\", past.id);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots"
+							]
+						}
+					}
+				},
+				{
+					"name": "2. The menu of a past slot cannot be set",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 400\", () => {",
+									"    pm.response.to.have.status(400);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/slots/{{pastSlotId}}/menu",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"{{pastSlotId}}",
+								"menu"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"text_menu\": \"too late\"\n}"
+						}
+					}
+				},
+				{
+					"name": "3. The menu of a past slot cannot be removed",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 400\", () => {",
+									"    pm.response.to.have.status(400);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots/{{pastSlotId}}/menu",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"{{pastSlotId}}",
+								"menu"
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "07 - Rules of the saved menus",
+			"item": [
+				{
+					"name": "1. A saved menu used by a slot cannot be changed",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 409\", () => {",
+									"    pm.response.to.have.status(409);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/menus/{{menuId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus",
+								"{{menuId}}"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"text_menu\": \"no\"\n}"
+						}
+					}
+				},
+				{
+					"name": "2. A saved menu used by a slot cannot be deleted",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 409\", () => {",
+									"    pm.response.to.have.status(409);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/menus/{{menuId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus",
+								"{{menuId}}"
+							]
+						}
+					}
+				},
+				{
+					"name": "3. An unknown menu is not found",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 404\", () => {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/menus/999999",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus",
+								"999999"
+							]
+						}
+					}
+				},
+				{
+					"name": "4. Changing an unknown menu is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 404\", () => {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/menus/999999",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus",
+								"999999"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"text_menu\": \"no\"\n}"
+						}
+					}
+				},
+				{
+					"name": "5. A new unused menu is created",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 201\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test(\"The menu is created\", () => {",
+									"    set(\"freeId\", pm.response.json().id);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/menus",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"text_menu\": \"E2E unused {{stamp}}\",\n  \"predefined\": true\n}"
+						}
+					}
+				},
+				{
+					"name": "6. An unused menu can be changed",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"The text is changed\", () => {",
+									"    pm.expect(pm.response.json().text_menu).to.eql(\"E2E unused changed \" + v(\"stamp\"));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/menus/{{freeId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus",
+								"{{freeId}}"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"text_menu\": \"E2E unused changed {{stamp}}\"\n}"
+						}
+					}
+				},
+				{
+					"name": "7. A change with nothing in it is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 422\", () => {",
+									"    pm.response.to.have.status(422);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/menus/{{freeId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus",
+								"{{freeId}}"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{}"
+						}
+					}
+				},
+				{
+					"name": "8. An unused menu can be deleted",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 204\", () => {",
+									"    pm.response.to.have.status(204);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/menus/{{freeId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus",
+								"{{freeId}}"
+							]
+						}
+					}
+				},
+				{
+					"name": "9. The deleted menu is gone",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 404\", () => {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/menus/{{freeId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus",
+								"{{freeId}}"
+							]
+						}
+					}
+				},
+				{
+					"name": "10. Slot B lets go of its menu",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 204\", () => {",
+									"    pm.response.to.have.status(204);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/slots/{{slotBId}}/menu",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"slots",
+								"{{slotBId}}",
+								"menu"
+							]
+						}
+					}
+				},
+				{
+					"name": "11. The saved menu can be changed again",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"The saved menu is in the list (can still be changed)\", () => {",
+									"    const menu = pm.response.json().find((m) => m.id === Number(v(\"menuId\")));",
+									"    pm.expect(menu, \"saved menu\").to.be.an(\"object\");",
+									"    pm.expect(menu.is_editable).to.eql(true);",
+									"    pm.expect(menu.text_menu).to.eql(\"E2E menu \" + v(\"stamp\"));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/menus",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus"
+							]
+						}
+					}
+				},
+				{
+					"name": "12. The saved menu can be deleted",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 204\", () => {",
+									"    pm.response.to.have.status(204);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/menus/{{menuId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"menus",
+								"{{menuId}}"
+							]
+						}
+					}
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8000"
+		},
+		{
+			"key": "stamp",
+			"value": ""
+		},
+		{
+			"key": "aStart",
+			"value": ""
+		},
+		{
+			"key": "aEnd",
+			"value": ""
+		},
+		{
+			"key": "bStart",
+			"value": ""
+		},
+		{
+			"key": "bEnd",
+			"value": ""
+		},
+		{
+			"key": "longText",
+			"value": ""
+		},
+		{
+			"key": "menuId",
+			"value": ""
+		},
+		{
+			"key": "copyId",
+			"value": ""
+		},
+		{
+			"key": "freeId",
+			"value": ""
+		},
+		{
+			"key": "slotAId",
+			"value": ""
+		},
+		{
+			"key": "slotBId",
+			"value": ""
+		},
+		{
+			"key": "pastSlotId",
+			"value": ""
+		}
+	]
+}

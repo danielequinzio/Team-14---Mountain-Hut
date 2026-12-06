@@ -185,6 +185,54 @@
           }
         },
         {
+          "name": "4b. Hiker opens the selected slot and receives its menu details",
+          "description": "The booking page loads slot details separately from the public slot list. Verify the detail response contains the menu fields used by the booking UI.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const slot = pm.response.json();",
+                  "pm.test(\"Slot detail belongs to the slot selected for booking\", () => {",
+                  "    pm.expect(slot.id).to.eql(Number(pm.collectionVariables.get(\"slotId\")));",
+                  "});",
+                  "pm.test(\"Slot detail exposes menu fields for the booking page\", () => {",
+                  "    pm.expect(slot).to.have.property(\"menu_id\");",
+                  "    pm.expect(slot).to.have.property(\"text_menu\");",
+                  "});",
+                  "if (slot.menu_id !== null && slot.menu_id !== undefined) {",
+                  "    pm.test(\"An assigned menu contains readable menu text\", () => {",
+                  "        pm.expect(slot.text_menu).to.be.a(\"string\").and.not.empty;",
+                  "    });",
+                  "    pm.collectionVariables.set(\"slotMenuId\", slot.menu_id);",
+                  "    pm.collectionVariables.set(\"slotMenuText\", slot.text_menu);",
+                  "} else {",
+                  "    pm.test(\"Menu is optional when no menu is assigned to the slot\", () => {",
+                  "        pm.expect(slot.text_menu === null || slot.text_menu === undefined || slot.text_menu === \"\").to.eql(true);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/slot/{{slotId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "slot",
+                "{{slotId}}"
+              ]
+            }
+          }
+        },
+        {
           "name": "5. A party of nobody is refused",
           "event": [
             {

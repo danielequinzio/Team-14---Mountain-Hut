@@ -1,0 +1,1053 @@
+{
+	"info": {
+		"name": "Mountain Hut - E2E active hikes",
+		"description": "End-to-end scenario for MH-21, the staff list of active hikes (GET /hike/active), run against the real running server.\n\nThe staff, the hikers Anna and Paolo and the points of interest come from the seed, so start the server on a seeded db. For example, from the backend folder:\n\n    DATABASE_URL=sqlite:////tmp/mh_e2e.db SEED_DATA=true fastapi dev app/main.py\n\nThen run the collection in order with the Collection Runner or:\n\n    newman run MH_E2E_active_hikes.postman_collection.json\n\nWho can see the list: nobody who is not logged in (401), not a hiker (403), the employee and the warden (200).\nA hike can only be registered before it starts, and a hike is active once it has started or starts in the next 5 minutes (the staff see it a few minutes ahead). So the run registers two hikes that start 5 seconds from now: they are listed at once, and the run then waits for them to start: the whole run takes about 12 seconds. It then checks the hiker, the destination, the route, the points and the times of each hike, that the hike of a later day and the suggested hikes are not listed, that the list is ordered by expected return, and that a hike whose expected return has passed (a late hiker) stays in the list.\n\nEvery run uses its own times and names, so it can be repeated on the same db (wait about 15 seconds between two runs, or the hikers would have overlapping hikes).\n\nNot covered here: a hike leaves the list when the hiker confirms the arrival (POST /hike/{id}/safeArrival). That route is on another branch (feature/safe-arrival): add that step once the branches are merged.\nChange `baseUrl` in the collection variables if the server is not on localhost:8000.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "01 - Who can see the active hikes",
+			"item": [
+				{
+					"name": "1. Nobody is logged in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"The server answers\", () => {",
+									"    pm.expect(pm.response.code).to.be.below(500);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/logout",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"logout"
+							]
+						}
+					}
+				},
+				{
+					"name": "2. Not logged in: the list is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 401\", () => {",
+									"    pm.response.to.have.status(401);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/active",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"active"
+							]
+						}
+					}
+				},
+				{
+					"name": "3. Anna (a hiker) logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"anna.rossi@mail.example\",\n  \"password\": \"hiker\"\n}"
+						}
+					}
+				},
+				{
+					"name": "4. A hiker is not allowed to see the list",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 403\", () => {",
+									"    pm.response.to.have.status(403);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/active",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"active"
+							]
+						}
+					}
+				},
+				{
+					"name": "5. The employee logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"giulia.ferrero@rifugio.example\",\n  \"password\": \"employee\"\n}"
+						}
+					}
+				},
+				{
+					"name": "6. The employee can see the list",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"The answer is a list\", () => {",
+									"    pm.expect(pm.response.json()).to.be.an(\"array\");",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/active",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"active"
+							]
+						}
+					}
+				},
+				{
+					"name": "7. The warden logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"luca.bonetti@rifugio.example\",\n  \"password\": \"warden\"\n}"
+						}
+					}
+				},
+				{
+					"name": "8. The warden can see the list",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"The answer is a list\", () => {",
+									"    pm.expect(pm.response.json()).to.be.an(\"array\");",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/active",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"active"
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "02 - Two hikers register a hike",
+			"item": [
+				{
+					"name": "1. Anna logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"anna.rossi@mail.example\",\n  \"password\": \"hiker\"\n}"
+						}
+					}
+				},
+				{
+					"name": "2. Anna looks at the points of interest",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const points = pm.response.json();",
+									"",
+									"pm.test(\"There are predefined points of interest\", () => {",
+									"    pm.expect(points).to.be.an(\"array\").that.is.not.empty;",
+									"});",
+									"",
+									"// two points for the hike of Anna",
+									"set(\"pointIds\", JSON.stringify(points.slice(0, 2).map((p) => p.id)));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/point",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"point"
+							]
+						}
+					}
+				},
+				{
+					"name": "3. Anna registers a hike that starts in a few seconds",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// Every run uses its own times, counted from now. A hike can only be registered before it starts,",
+									"// and a hike is \"active\" once it starts in the next 5 minutes, so both hikes start a few seconds",
+									"// from now: they are listed at once, and the requests below wait for them to start.",
+									"//   Anna's hike   starts in 5 s, expected back in 10 s",
+									"//   Paolo's hike  starts in 5 s, expected back in  8 s   (so it comes first in the list)",
+									"const now = Date.now();",
+									"const iso = (ms) => new Date(ms).toISOString();",
+									"pm.collectionVariables.set(\"stamp\", String(now));",
+									"pm.collectionVariables.set(\"startMs\", now + 5000);",
+									"pm.collectionVariables.set(\"expectedAMs\", now + 10000);",
+									"pm.collectionVariables.set(\"expectedBMs\", now + 8000);",
+									"pm.collectionVariables.set(\"startIso\", iso(now + 5000));",
+									"pm.collectionVariables.set(\"expectedAIso\", iso(now + 10000));",
+									"pm.collectionVariables.set(\"expectedBIso\", iso(now + 8000));",
+									"",
+									"// a hike that starts tomorrow or later: a random time in the next 4 weeks, so a second run",
+									"// on the same db does not overlap the first one",
+									"const day = 24 * 60 * 60 * 1000;",
+									"const future = now + 2 * day + Math.floor(Math.random() * 26 * day);",
+									"pm.collectionVariables.set(\"futureStartIso\", iso(future));",
+									"pm.collectionVariables.set(\"futureEndIso\", iso(future + 3 * 60 * 60 * 1000));"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 201\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"const hike = pm.response.json();",
+									"",
+									"pm.test(\"The hike is registered for Anna\", () => {",
+									"    pm.expect(hike.id).to.be.a(\"number\");",
+									"    pm.expect(hike.arrived).to.eql(false);",
+									"});",
+									"",
+									"set(\"hikeAId\", hike.id);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/hike",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"E2E active {{stamp}}\",\n  \"destination_name\": \"Lago E2E\",\n  \"description\": \"via the E2E lake\",\n  \"point_ids\": {{pointIds}},\n  \"start_time\": \"{{startIso}}\",\n  \"expected_arrival\": \"{{expectedAIso}}\"\n}"
+						}
+					}
+				},
+				{
+					"name": "4. Anna registers another hike that starts tomorrow or later",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 201\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"const hike = pm.response.json();",
+									"",
+									"pm.test(\"The hike is registered for Anna\", () => {",
+									"    pm.expect(hike.id).to.be.a(\"number\");",
+									"    pm.expect(hike.arrived).to.eql(false);",
+									"});",
+									"",
+									"set(\"hikeFId\", hike.id);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/hike",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"E2E tomorrow {{stamp}}\",\n  \"destination_name\": \"Lago E2E\",\n  \"start_time\": \"{{futureStartIso}}\",\n  \"expected_arrival\": \"{{futureEndIso}}\"\n}"
+						}
+					}
+				},
+				{
+					"name": "5. Paolo logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"paolo.bianchi@mail.example\",\n  \"password\": \"hiker\"\n}"
+						}
+					}
+				},
+				{
+					"name": "6. Paolo registers a short hike, with no points and no description",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 201\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"const hike = pm.response.json();",
+									"",
+									"pm.test(\"The hike is registered for Paolo\", () => {",
+									"    pm.expect(hike.id).to.be.a(\"number\");",
+									"    pm.expect(hike.arrived).to.eql(false);",
+									"});",
+									"",
+									"set(\"hikeBId\", hike.id);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/hike",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"E2E short walk {{stamp}}\",\n  \"destination_name\": \"Clotes\",\n  \"start_time\": \"{{startIso}}\",\n  \"expected_arrival\": \"{{expectedBIso}}\"\n}"
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "03 - The staff watch the hikes",
+			"item": [
+				{
+					"name": "1. The warden logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"luca.bonetti@rifugio.example\",\n  \"password\": \"warden\"\n}"
+						}
+					}
+				},
+				{
+					"name": "2. Hikes that start in the next 5 minutes are already listed",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const ids = pm.response.json().map((h) => h.id);",
+									"",
+									"pm.test(\"The hike of Anna starts in a few seconds: it is already listed\", () => {",
+									"    pm.expect(ids).to.include(Number(v(\"hikeAId\")));",
+									"});",
+									"",
+									"pm.test(\"The hike of Paolo starts in a few seconds: it is already listed\", () => {",
+									"    pm.expect(ids).to.include(Number(v(\"hikeBId\")));",
+									"});",
+									"",
+									"pm.test(\"The hike that starts tomorrow is not listed\", () => {",
+									"    pm.expect(ids).to.not.include(Number(v(\"hikeFId\")));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/active",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"active"
+							]
+						}
+					}
+				},
+				{
+					"name": "3. After the start both hikes are listed, the earliest return first",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// the hikes start a few seconds after they were registered: wait until they have",
+									"const waitMs = Number(pm.collectionVariables.get(\"startMs\")) + 1500 - Date.now();",
+									"if (waitMs > 0) {",
+									"    setTimeout(() => {}, waitMs);",
+									"}"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const hikes = pm.response.json();",
+									"const byId = (id) => hikes.find((h) => h.id === Number(id));",
+									"const a = byId(v(\"hikeAId\"));",
+									"const b = byId(v(\"hikeBId\"));",
+									"",
+									"pm.test(\"The hike of Anna is listed once it has started\", () => {",
+									"    pm.expect(a, \"hike of Anna\").to.be.an(\"object\");",
+									"});",
+									"",
+									"pm.test(\"The hike of Paolo is listed once it has started\", () => {",
+									"    pm.expect(b, \"hike of Paolo\").to.be.an(\"object\");",
+									"});",
+									"",
+									"pm.test(\"The hiker of each hike is shown: name, surname and username\", () => {",
+									"    pm.expect(a.hiker_name).to.eql(\"Anna\");",
+									"    pm.expect(a.hiker_surname).to.eql(\"Rossi\");",
+									"    pm.expect(a.hiker_username).to.eql(\"anna.rossi\");",
+									"    pm.expect(b.hiker_name).to.eql(\"Paolo\");",
+									"    pm.expect(b.hiker_surname).to.eql(\"Bianchi\");",
+									"    pm.expect(b.hiker_username).to.eql(\"paolo.bianchi\");",
+									"});",
+									"",
+									"pm.test(\"The hike shows its destination, route description and name\", () => {",
+									"    pm.expect(a.destination_name).to.eql(\"Lago E2E\");",
+									"    pm.expect(a.description).to.eql(\"via the E2E lake\");",
+									"    pm.expect(a.name).to.eql(\"E2E active \" + v(\"stamp\"));",
+									"});",
+									"",
+									"pm.test(\"The hike shows its intermediate points\", () => {",
+									"    const ids = JSON.parse(v(\"pointIds\"));",
+									"    pm.expect(a.points.map((p) => p.id)).to.have.members(ids);",
+									"    a.points.forEach((p) => pm.expect(p.name).to.be.a(\"string\").that.is.not.empty);",
+									"});",
+									"",
+									"pm.test(\"A hike without points and without description is listed with none\", () => {",
+									"    pm.expect(b.points).to.eql([]);",
+									"    pm.expect(b.description).to.satisfy((d) => d === null || d === \"\");",
+									"});",
+									"",
+									"pm.test(\"The start and the expected return are the ones the hiker registered\", () => {",
+									"    pm.expect(Math.abs(new Date(a.start_time).getTime() - Number(v(\"startMs\")))).to.be.below(1000);",
+									"    pm.expect(Math.abs(new Date(a.expected_arrival).getTime() - Number(v(\"expectedAMs\")))).to.be.below(1000);",
+									"    pm.expect(Math.abs(new Date(b.expected_arrival).getTime() - Number(v(\"expectedBMs\")))).to.be.below(1000);",
+									"});",
+									"",
+									"pm.test(\"Only hikes of hikers that have started (or start in the next 5 minutes) and not arrived are listed\", () => {",
+									"    hikes.forEach((h) => {",
+									"        pm.expect(h.arrived, \"arrived of \" + h.id).to.eql(false);",
+									"        pm.expect(h.suggested, \"suggested of \" + h.id).to.eql(false);",
+									"        pm.expect(h.hiker_id, \"hiker of \" + h.id).to.be.a(\"number\");",
+									"        pm.expect(new Date(h.start_time).getTime(), \"start of \" + h.id).to.be.at.most(Date.now() + 5 * 60 * 1000);",
+									"    });",
+									"});",
+									"",
+									"pm.test(\"The hike that starts tomorrow is not listed\", () => {",
+									"    pm.expect(byId(v(\"hikeFId\"))).to.eql(undefined);",
+									"});",
+									"",
+									"pm.test(\"The earliest expected return comes first\", () => {",
+									"    const times = hikes.map((h) => new Date(h.expected_arrival).getTime());",
+									"    pm.expect(times).to.eql([...times].sort((x, y) => x - y));",
+									"    pm.expect(hikes.indexOf(b)).to.be.below(hikes.indexOf(a));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/active",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"active"
+							]
+						}
+					}
+				},
+				{
+					"name": "4. The employee logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"giulia.ferrero@rifugio.example\",\n  \"password\": \"employee\"\n}"
+						}
+					}
+				},
+				{
+					"name": "5. The employee sees the same hikes",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const ids = pm.response.json().map((h) => h.id);",
+									"",
+									"pm.test(\"The employee sees the same two hikes\", () => {",
+									"    pm.expect(ids).to.include.members([Number(v(\"hikeAId\")), Number(v(\"hikeBId\"))]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/active",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"active"
+							]
+						}
+					}
+				},
+				{
+					"name": "6. The warden logs in again",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"luca.bonetti@rifugio.example\",\n  \"password\": \"warden\"\n}"
+						}
+					}
+				},
+				{
+					"name": "7. Late hikes stay in the list, still in order",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// wait until both expected returns have passed",
+									"const waitMs = Number(pm.collectionVariables.get(\"expectedAMs\")) + 1500 - Date.now();",
+									"if (waitMs > 0) {",
+									"    setTimeout(() => {}, waitMs);",
+									"}"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const hikes = pm.response.json();",
+									"const a = hikes.find((h) => h.id === Number(v(\"hikeAId\")));",
+									"const b = hikes.find((h) => h.id === Number(v(\"hikeBId\")));",
+									"",
+									"pm.test(\"The expected returns have passed\", () => {",
+									"    pm.expect(Number(v(\"expectedAMs\"))).to.be.below(Date.now());",
+									"    pm.expect(Number(v(\"expectedBMs\"))).to.be.below(Date.now());",
+									"});",
+									"",
+									"pm.test(\"A late hiker stays in the list until the arrival is confirmed\", () => {",
+									"    pm.expect(a, \"hike of Anna\").to.be.an(\"object\");",
+									"    pm.expect(b, \"hike of Paolo\").to.be.an(\"object\");",
+									"    pm.expect(a.arrived).to.eql(false);",
+									"    pm.expect(b.arrived).to.eql(false);",
+									"});",
+									"",
+									"pm.test(\"The late hikes still come in order of expected return\", () => {",
+									"    pm.expect(hikes.indexOf(b)).to.be.below(hikes.indexOf(a));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/active",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"active"
+							]
+						}
+					}
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8000"
+		},
+		{
+			"key": "stamp",
+			"value": ""
+		},
+		{
+			"key": "startMs",
+			"value": ""
+		},
+		{
+			"key": "expectedAMs",
+			"value": ""
+		},
+		{
+			"key": "expectedBMs",
+			"value": ""
+		},
+		{
+			"key": "startIso",
+			"value": ""
+		},
+		{
+			"key": "expectedAIso",
+			"value": ""
+		},
+		{
+			"key": "expectedBIso",
+			"value": ""
+		},
+		{
+			"key": "futureStartIso",
+			"value": ""
+		},
+		{
+			"key": "futureEndIso",
+			"value": ""
+		},
+		{
+			"key": "pointIds",
+			"value": ""
+		},
+		{
+			"key": "hikeAId",
+			"value": ""
+		},
+		{
+			"key": "hikeFId",
+			"value": ""
+		},
+		{
+			"key": "hikeBId",
+			"value": ""
+		}
+	]
+}
