@@ -56,9 +56,15 @@ class FakeSession:
         obj.id = 1
 
 
-def make_slot(slot_id, day=1, hour=12):
+def make_slot(slot_id, day=1, hour=12, menu_id=None):
     start = datetime(2030, 1, day, hour, 0, tzinfo=HUT_TIMEZONE)
-    return Slot(id=slot_id, start_time=start, end_time=start.replace(hour=hour + 1), created_by=5)
+    return Slot(
+        id=slot_id,
+        start_time=start,
+        end_time=start.replace(hour=hour + 1),
+        created_by=5,
+        menu_id=menu_id,
+    )
 
 
 def list_slots(session, date=None, from_date=None, to_date=None):
@@ -69,10 +75,17 @@ def list_slots(session, date=None, from_date=None, to_date=None):
 # ---------- GET /slots ----------
 
 def test_list_configured_slots_returns_all_without_filters():
-    slots = [make_slot(1, day=1), make_slot(2, day=2), make_slot(3, day=3)]
+    slots = [
+        make_slot(1, day=1),
+        make_slot(2, day=2, menu_id=17),
+        make_slot(3, day=3),
+    ]
     session = FakeSession(results=[slots])
 
-    assert [s.id for s in list_slots(session)] == [1, 2, 3]
+    result = list_slots(session)
+
+    assert [s.id for s in result] == [1, 2, 3]
+    assert [s.menu_id for s in result] == [-1, 17, -1]
 
 
 def test_list_configured_slots_filters_by_date():
@@ -113,7 +126,11 @@ def test_list_configured_slots_uses_hut_timezone_for_the_date():
     slot = Slot(id=1, start_time=start, end_time=start, created_by=5)
     session = FakeSession(results=[[slot]])
 
-    assert list_slots(session, date=date(2030, 1, 2)) == [slot]
+    result = list_slots(session, date=date(2030, 1, 2))
+
+    assert len(result) == 1
+    assert result[0].id == slot.id
+    assert result[0].menu_id == -1
 
 
 def test_list_configured_slots_treats_naive_datetimes_as_hut_time():
@@ -121,7 +138,11 @@ def test_list_configured_slots_treats_naive_datetimes_as_hut_time():
     slot = Slot(id=1, start_time=start, end_time=start, created_by=5)
     session = FakeSession(results=[[slot]])
 
-    assert list_slots(session, date=date(2030, 1, 1)) == [slot]
+    result = list_slots(session, date=date(2030, 1, 1))
+
+    assert len(result) == 1
+    assert result[0].id == slot.id
+    assert result[0].menu_id == -1
 
 
 def test_list_configured_slots_returns_empty_when_nothing_matches():

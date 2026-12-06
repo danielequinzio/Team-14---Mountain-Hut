@@ -167,6 +167,19 @@ def test_list_slots_ordered_by_start(as_warden_client, add_slot):
     assert [s["id"] for s in response.json()] == [early, late]
 
 
+def test_list_slots_returns_menu_id_or_sentinel(as_warden_client, session, add_slot):
+    menu = add_menu(session, "Barley soup")
+    without_menu = add_slot(at(DAY, 12))
+    with_menu = add_slot(at(DAY, 19), menu_id=menu)
+
+    response = as_warden_client.get(URL)
+
+    assert response.status_code == 200
+    slots = {slot["id"]: slot for slot in response.json()}
+    assert slots[without_menu]["menu_id"] == -1
+    assert slots[with_menu]["menu_id"] == menu
+
+
 def test_list_slots_by_date(as_warden_client, add_slot):
     add_slot(at(DAY - timedelta(days=1), 12))
     lunch = add_slot(at(DAY, 12))

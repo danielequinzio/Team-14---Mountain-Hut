@@ -157,6 +157,8 @@ export async function getAvailability() {
         start: toHutLocalIso(details.start_time),
         end: toHutLocalIso(details.end_time),
         availableSeats: slot.available_seats,
+        menuId: details.menu_id ?? slot.menu_id ?? null,
+        textMenu: details.text_menu ?? null,
       };
     })
   );

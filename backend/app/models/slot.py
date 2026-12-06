@@ -55,6 +55,15 @@ class SlotAvailability(SQLModel):
     date: date
     time: time
     available_seats: int
+    menu_id: int
+
+
+class SlotListItem(SQLModel):
+    id: int
+    start_time: datetime
+    end_time: datetime
+    created_by: int
+    menu_id: int
 
 
 class SlotDetail(SQLModel):
