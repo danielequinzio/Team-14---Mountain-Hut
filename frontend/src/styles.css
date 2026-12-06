@@ -1588,19 +1588,48 @@ button:focus-visible {
   padding: 4px 0;
 }
 
-.allergy-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+/* Dietary | Allergy: the kind of one requirement */
+.requirement-kind {
+  display: inline-flex;
+  gap: 4px;
   margin-bottom: 14px;
-  color: var(--text-color, #e6edf3);
+  padding: 4px;
+  border: 1px solid var(--border-color, #64748b);
+  border-radius: 999px;
+  background: rgba(8, 14, 22, 0.55);
+}
+
+.requirement-kind-option {
+  position: relative;
+  padding: 7px 16px;
+  border-radius: 999px;
+  color: var(--muted-text, #cbd5e1);
+  font-size: 0.92rem;
   cursor: pointer;
 }
 
-.allergy-checkbox input {
-  width: 17px;
-  height: 17px;
-  accent-color: #d7a84b;
+/* the radio stays usable by keyboard and screen readers, only hidden from view */
+.requirement-kind-option input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+.requirement-kind-option--on {
+  background: #d7a84b;
+  color: #10161f;
+  font-weight: 600;
+}
+
+.requirement-kind-option--allergy.requirement-kind-option--on {
+  background: #e07a6a;
+}
+
+.requirement-kind-option:focus-within {
+  outline: 2px solid rgba(215, 168, 75, 0.45);
+  outline-offset: 1px;
 }
 
 .requirement-description-label {
