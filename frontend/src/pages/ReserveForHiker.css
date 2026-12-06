@@ -146,6 +146,7 @@
 
 .rh-search-row input,
 .rh-stepper input,
+.rh-req-people input,
 .rh-req-text {
   box-sizing: border-box;
   border: 1px solid #64748b;
@@ -165,6 +166,7 @@
 
 .rh-search-row input:focus,
 .rh-req-text:focus,
+.rh-req-people input:focus,
 .rh-stepper input:focus {
   border-color: #e7b96a;
   outline: none;
@@ -359,17 +361,96 @@
 /* requirements */
 .rh-req {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 10px;
-  flex-wrap: wrap;
   margin-bottom: 10px;
+  padding: 12px 14px;
+  border: 1px solid #64748b;
+  border-left-width: 4px;
+  border-radius: 10px;
+  background: #1c2635;
 }
 
-.rh-check {
+/* dietary requirements are green, allergies red: the same colours as the badges
+   on the confirmation page and My bookings */
+.rh-req--dietary {
+  border-left-color: #64b487;
+}
+
+.rh-req--allergy {
+  border-left-color: #e6695b;
+}
+
+.rh-req-head,
+.rh-req-body {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rh-req-head {
+  justify-content: space-between;
+}
+
+.rh-req-kind {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.rh-kind {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #64748b;
+  border-radius: 999px;
   color: #cbd5e1;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rh-kind input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.rh-kind:focus-within {
+  outline: 2px solid #e7b96a;
+  outline-offset: 3px;
+}
+
+.rh-kind--dietary.rh-kind--on {
+  color: #a9d8bd;
+  background: rgba(61, 139, 99, 0.2);
+  border-color: rgba(100, 180, 135, 0.6);
+}
+
+.rh-kind--allergy.rh-kind--on {
+  color: #ffb4a9;
+  background: rgba(190, 65, 54, 0.2);
+  border-color: rgba(230, 105, 91, 0.6);
+}
+
+.rh-req-people {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #cbd5e1;
+  font-size: 14px;
+}
+
+.rh-req-people input {
+  width: 72px;
+  height: 40px;
+  padding: 0 10px;
   font-size: 14px;
 }
 
@@ -399,6 +480,12 @@
 .rh-link {
   color: #e7b96a;
   text-decoration: underline;
+}
+
+.rh-link:disabled {
+  color: #8193ab;
+  cursor: not-allowed;
+  text-decoration: none;
 }
 
 /* review / result list */
@@ -611,3 +698,61 @@
   border-color: #8193ab;
   background: #243042;
 }
+.rh-suggest {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.rh-suggest input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.rh-suggest-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  color-scheme: dark; /* dark scrollbar */
+  background: #1b2638;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+.rh-suggest-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: #f1f5f9;
+}
+
+.rh-suggest-item strong {
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+.rh-suggest-item .rh-muted {
+  font-size: 0.9em;
+  color: #9fb0c8;
+}
+
+.rh-suggest-item.active {
+  background: rgba(232, 185, 96, 0.14); /* soft version of the gold accent */
+  box-shadow: inset 3px 0 0 #e8b960;
+}
+
+.rh-suggest-status {
+  min-height: 1.25em;
+  margin: 8px 0 0;
+}

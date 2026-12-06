@@ -1,0 +1,8 @@
+{
+  "name": "mountain-hut-e2e",
+  "private": true,
+  "description": "Pins newman, which runs the Postman collections in CI",
+  "devDependencies": {
+    "newman": "6.2.3"
+  }
+}

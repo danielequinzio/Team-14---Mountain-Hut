@@ -53,7 +53,7 @@ export default function CancelBooking() {
       }
     }
 
-    load();
+    void load();
     return () => {
       active = false;
     };
@@ -76,7 +76,7 @@ export default function CancelBooking() {
     setCancelError("");
     try {
       await cancelBooking(bookingId);
-      navigate("/my-bookings", {
+      void navigate("/my-bookings", {
         replace: true,
         state: { cancellationSuccess: true },
       });

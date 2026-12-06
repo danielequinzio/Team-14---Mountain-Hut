@@ -91,6 +91,12 @@ python -m pip install <package>
 python -m pip freeze > requirements.txt
 ```
 
+The CI installs from `requirements.lock`, which pins every package with its hashes. Regenerate it after every change to `requirements.txt` (needs [uv](https://docs.astral.sh/uv/)) and commit both files:
+
+```bash
+uv pip compile requirements.txt --universal --generate-hashes --only-binary :all: --python-version 3.12 -o requirements.lock
+```
+
 ## Tests and coverage
 
 With the virtual environment active, run all the tests in `backend_test/` (unit + integration) with coverage from `backend`:

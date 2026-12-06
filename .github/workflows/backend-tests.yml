@@ -21,12 +21,11 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: backend/requirements.lock
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+          python -m pip install --only-binary :all: --require-hashes -r requirements.lock
 
       # settings (test folder, coverage options) come from backend/pyproject.toml.
       # pytest exits with 5 when there are no tests: not all the branches have them yet
@@ -66,20 +65,19 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: backend/requirements.lock
 
       # fastapi[standard] in the requirements adds the `fastapi run` command (server)
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+          python -m pip install --only-binary :all: --require-hashes -r requirements.lock
 
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
 
       - name: Install newman
-        run: npm install -g newman
+        run: npm ci --ignore-scripts --prefix backend_test/e2e
 
       - name: Start API
         run: |
@@ -100,7 +98,7 @@ jobs:
             exit 0
           fi
           for collection in "${collections[@]}"; do
-            newman run "$collection" --env-var baseUrl=http://localhost:8000
+            backend_test/e2e/node_modules/.bin/newman run "$collection" --env-var baseUrl=http://localhost:8000
           done
 
       - name: Server log

@@ -37,7 +37,7 @@ export default function StaffSlots() {
     listSlots({ fromDate: today })
       .then((upcoming) => {
         if (cancelled) return;
-        const days = upcoming.map((slot) => hutDay(slot.start_time)).sort();
+        const days = upcoming.map((slot) => hutDay(slot.start_time)).sort((a, b) => a.localeCompare(b));
         setDay(days[0] ?? today);
       })
       .catch(() => {

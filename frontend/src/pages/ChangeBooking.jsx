@@ -109,7 +109,7 @@ export default function ChangeBooking() {
       }
     }
 
-    loadAvailability();
+    void loadAvailability();
     return () => {
       cancelled = true;
     };
@@ -122,7 +122,7 @@ export default function ChangeBooking() {
 
   const dateKeys = Object.keys(availability)
     .filter((key) => availability[key].length > 0 && parseKey(key) >= today)
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
 
   const selectedSlots = selectedDate ? availability[selectedDate] ?? [] : [];
   const selectedSlot =
