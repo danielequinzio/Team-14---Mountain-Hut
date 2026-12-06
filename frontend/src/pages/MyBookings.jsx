@@ -336,17 +336,21 @@ export default function MyBookings() {
                           </section>
                         )}
                       </div>
-                      <div className="my-booking-actions">
-                        <button type="button" className="my-bookings-secondary-button" 
-                          onClick={() => navigate("/my-bookings/edit",{ state: { booking } })}>
-                          Edit booking
-                        </button>
-                        <Link className="my-bookings-danger-button" 
-                          to={`/cancel-booking/${booking.id}`} 
-                          aria-label={`Review cancellation for booking ${booking.id}`}>
-                          Cancel booking
-                        </Link>
-                      </div>
+                      {hasStarted(booking) ? (
+                        <p className="my-booking-actions-locked">Actions not allowed for past bookings</p>
+                      ) : (
+                        <div className="my-booking-actions">
+                          <button type="button" className="my-bookings-secondary-button"
+                            onClick={() => navigate("/my-bookings/edit", { state: { booking } })}>
+                            Edit booking
+                          </button>
+                          <Link className="my-bookings-danger-button"
+                            to={`/cancel-booking/${booking.id}`}
+                            aria-label={`Review cancellation for booking ${booking.id}`}>
+                            Cancel booking
+                          </Link>
+                        </div>
+                      )}
                     </article>
                   );
                 })}
@@ -418,33 +422,6 @@ export default function MyBookings() {
               </section>
             ) : null}
           </div>
-                    </div>
-
-                    {hasStarted(booking) ? (
-                    <p className="my-booking-actions-locked">Actions not allowed for past bookings</p>
-                    ) : (
-                    <div className="my-booking-actions">
-                      <button
-                        type="button"
-                        className="my-bookings-secondary-button"
-                        onClick={() => navigate("/my-bookings/edit", { state: { booking } })}
-                      >
-                        Edit booking
-                      </button>
-                      <Link
-                        className="my-bookings-danger-button"
-                        to={`/cancel-booking/${booking.id}`}
-                        aria-label={`Review cancellation for booking ${booking.id}`}
-                      >
-                        Cancel booking
-                      </Link>
-                    </div>
-                    )}
-                  </article>
-                );
-              })}
-            </section>
-          ) : null}
         </div>
       </main>
 

@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import col, func, select
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from app.database import SessionDep, transaction
 from app.models import (
@@ -169,6 +169,9 @@ def get_my_hikes(
     return [HikePublic(**hike.model_dump(), points=points[hike.id]) for hike in hikes]
 
 
+ACTIVE_HIKE_LOOKAHEAD = timedelta(minutes=5)
+
+
 @router.get(
     "/active",
     response_model=list[ActiveHikePublic],
@@ -176,14 +179,15 @@ def get_my_hikes(
     dependencies=[Depends(no_cache)],
 )
 def get_active_hikes(session: SessionDep, user: EmployeeOrWarden):
-    now = datetime.now(HUT_TIMEZONE)
+    # Include hikes about to start, so staff see them a few minutes ahead.
+    cutoff = datetime.now(HUT_TIMEZONE) + ACTIVE_HIKE_LOOKAHEAD
     hikes_and_hikers = session.exec(
         select(Hike, User)
         .join(User, User.id == Hike.hiker_id)
         .where(
             Hike.suggested == False,  # noqa: E712
             Hike.arrived == False,  # noqa: E712
-            col(Hike.start_time) <= now,
+            col(Hike.start_time) <= cutoff,
             User.role == Roles.HIKER,
         )
         .order_by(Hike.expected_arrival, Hike.start_time)

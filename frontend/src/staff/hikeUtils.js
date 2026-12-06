@@ -23,6 +23,12 @@ export function minutesLate(expectedIso, nowMs) {
   return Math.floor((nowMs - new Date(expectedIso).getTime()) / 60000);
 }
 
+// How long until the hike starts, in whole minutes rounded up: 0 or less means it has
+// started. The backend also sends the hikes that start in the next few minutes.
+export function minutesToStart(startIso, nowMs) {
+  return Math.ceil((new Date(startIso).getTime() - nowMs) / 60000);
+}
+
 // 25 -> "25 min", 130 -> "2 h 10 min", 125 -> "2 h 5 min", 1500 -> "1 day 1 h"
 export function formatDuration(totalMinutes) {
   const minutes = Math.max(Math.round(totalMinutes), 0);

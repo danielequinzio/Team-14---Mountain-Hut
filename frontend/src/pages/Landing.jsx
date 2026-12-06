@@ -104,6 +104,14 @@ export default function Landing() {
               <Link to={mainLink} className="lp-btn lp-btn--primary lp-btn--large">
                 {mainLabel}
               </Link>
+              {!loading && staff && (
+                <Link
+                  to="/staff/active-hikes"
+                  className="lp-btn lp-btn--primary lp-btn--large"
+                >
+                  Active hikes
+                </Link>
+              )}
               {!loading && !user && (
                 <Link
                   to="/register"

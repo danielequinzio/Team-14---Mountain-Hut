@@ -6,6 +6,11 @@
   margin-top: 28px;
 }
 
+/* with the "About to leave" box there are four boxes */
+.ah-summary--four {
+  grid-template-columns: repeat(4, 1fr);
+}
+
 .ah-summary-late {
   border-color: rgba(230, 105, 91, 0.7) !important;
   background: rgba(190, 65, 54, 0.14) !important;
@@ -25,6 +30,19 @@
   border-color: rgba(230, 105, 91, 0.7);
   border-left-color: #e6695b;
   background: rgba(190, 65, 54, 0.1);
+}
+
+/* a hike that starts in the next few minutes: light blue card and a "Starts in" badge */
+.ah-hike--upcoming {
+  border-color: rgba(124, 196, 240, 0.45);
+  border-left-color: #7cc4f0;
+  background: rgba(124, 196, 240, 0.08);
+}
+
+.ah-badge--upcoming {
+  border-color: rgba(124, 196, 240, 0.45);
+  background: rgba(124, 196, 240, 0.12);
+  color: #9fd6f7;
 }
 
 .ah-late {

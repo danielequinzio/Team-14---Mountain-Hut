@@ -6,6 +6,7 @@ import {
   DUE_SOON_MINUTES,
   formatDuration,
   formatMoment,
+  minutesToStart,
   returnStatus,
   sortByReturn,
 } from "../staff/hikeUtils";
@@ -72,8 +73,10 @@ export default function ActiveHikes() {
   }, [load]);
 
   const sorted = useMemo(() => sortByReturn(hikes), [hikes]);
-  const lateCount = sorted.filter((hike) => returnStatus(hike.expected_arrival, now).late).length;
-  const nextBack = sorted.find((hike) => !returnStatus(hike.expected_arrival, now).late);
+  const started = sorted.filter((hike) => minutesToStart(hike.start_time, now) <= 0);
+  const upcomingCount = sorted.length - started.length;
+  const lateCount = started.filter((hike) => returnStatus(hike.expected_arrival, now).late).length;
+  const nextBack = started.find((hike) => !returnStatus(hike.expected_arrival, now).late);
 
   return (
     <div className="au-page">
@@ -85,8 +88,8 @@ export default function ActiveHikes() {
             <span className="au-eyebrow">Staff</span>
             <h1>Active hikes</h1>
             <p className="st-lead">
-              The hikers who are on a hike right now, and when they are expected back. Hikers who are
-              late are shown first.
+              The hikers who are on a hike right now or leaving in the next few minutes, and when they
+              are expected back. Hikers who are late are shown first.
             </p>
           </div>
 
@@ -144,15 +147,27 @@ export default function ActiveHikes() {
                 <p>
                   <strong>No hikers are on a hike right now.</strong>
                 </p>
-                <p>When a hiker's hike has started and they have not arrived yet, it appears here.</p>
+                <p>
+                  A hike appears here a few minutes before it starts, and stays until the hiker confirms
+                  the arrival.
+                </p>
               </div>
             ) : (
               <>
-                <dl className="st-summary ah-summary" aria-label="Summary">
+                <dl
+                  className={upcomingCount > 0 ? "st-summary ah-summary ah-summary--four" : "st-summary ah-summary"}
+                  aria-label="Summary"
+                >
                   <div>
                     <dt>On the mountain</dt>
-                    <dd>{sorted.length}</dd>
+                    <dd>{started.length}</dd>
                   </div>
+                  {upcomingCount > 0 && (
+                    <div>
+                      <dt>About to leave</dt>
+                      <dd>{upcomingCount}</dd>
+                    </div>
+                  )}
                   <div className={lateCount > 0 ? "ah-summary-late" : undefined}>
                     <dt>Late</dt>
                     <dd>{lateCount}</dd>
@@ -184,11 +199,17 @@ export default function ActiveHikes() {
 }
 
 function HikeCard({ hike, now }) {
+  const toStart = minutesToStart(hike.start_time, now);
+  const upcoming = toStart > 0; // it starts in the next few minutes
   const { late, minutes } = returnStatus(hike.expected_arrival, now);
   const dueSoon = !late && minutes <= DUE_SOON_MINUTES;
 
+  let cardClass = "st-slot ah-hike";
+  if (upcoming) cardClass += " ah-hike--upcoming";
+  else if (late) cardClass += " ah-hike--late";
+
   return (
-    <li className={late ? "st-slot ah-hike ah-hike--late" : "st-slot ah-hike"}>
+    <li className={cardClass}>
       <div className="st-slot-head">
         <div>
           <h3 className="st-time">
@@ -197,7 +218,9 @@ function HikeCard({ hike, now }) {
           <p className="st-meta">{hike.hiker_username}</p>
         </div>
 
-        {late ? (
+        {upcoming ? (
+          <span className="st-badge ah-badge--upcoming">Starts in {formatDuration(toStart)}</span>
+        ) : late ? (
           <span className="ah-late">
             <span aria-hidden="true">⚠</span> Late by {formatDuration(minutes)}
           </span>
@@ -236,7 +259,7 @@ function HikeCard({ hike, now }) {
           </dd>
         </div>
         <div>
-          <dt>Left at</dt>
+          <dt>{upcoming ? "Leaves at" : "Left at"}</dt>
           <dd>{formatMoment(hike.start_time, now)}</dd>
         </div>
         <div>
