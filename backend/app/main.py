@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI
@@ -66,6 +66,24 @@ TABLES = [
     (10, 4, "Terrace"),
 ]
 
+HUT_TIMEZONE = ZoneInfo("Europe/Rome")
+SEED_WEEKS = 2  # the current week and the next one
+SLOT_DURATION = timedelta(minutes=90)
+
+# the 12:00-13:30 of the weekend is left free: the slots E2E collection creates its own slot there
+WEEKEND_SLOTS = [time(10, 30), time(13, 30), time(18, 0), time(19, 30), time(21, 0)]
+
+WEEK_SLOTS = [
+    # start times of each day, from Monday to Sunday; every slot offers all the tables
+    [time(19, 30), time(21, 0)],
+    [time(19, 30)],
+    [time(18, 0), time(19, 30), time(21, 0)],
+    [time(19, 30)],
+    [time(13, 0), time(18, 0), time(19, 30), time(21, 0)],
+    WEEKEND_SLOTS,
+    WEEKEND_SLOTS,
+]
+
 MENUS = [
     # predefined menus the staff can pick for a slot
     "Polenta concia, braised beef with red wine, apple strudel",
@@ -74,20 +92,19 @@ MENUS = [
     "Tagliatelle with porcini mushrooms, venison stew with polenta, tiramisu",
 ]
 
-SLOTS = [
-    # date, start, end, menu index (None = no menu yet); every slot offers all the tables
-    (date(2026, 11, 23), time(20, 0), time(21, 30), 0),
-    (date(2026, 11, 24), time(19, 30), time(21, 0), 1),
-    (date(2026, 11, 24), time(21, 0), time(22, 30), 1),
-    (date(2026, 11, 25), time(20, 0), time(21, 30), 2),
-    (date(2026, 11, 26), time(20, 30), time(22, 0), 3),
-    (date(2026, 11, 27), time(19, 0), time(20, 30), 0),
-    (date(2026, 11, 28), time(20, 0), time(21, 30), 2),
-    (date(2026, 11, 29), time(20, 0), time(21, 30), None),
-]
+
+def week_slots(today: date) -> list[tuple[datetime, datetime]]: # pragma: no cover
+    # start and end of every slot, in order, from the Monday of today's week
+    monday = today - timedelta(days=today.weekday())
+    starts = [datetime.combine(monday + timedelta(weeks=week, days=day), start, HUT_TIMEZONE)
+              for week in range(SEED_WEEKS)
+              for day, times in enumerate(WEEK_SLOTS)
+              for start in times]
+    return [(start, start + SLOT_DURATION) for start in starts]
+
 
 BOOKINGS = [
-    # username, slot index, party size, [(table number, seats booked)], requirements
+    # username, slot index in the last seeded week (not over yet), party size, [(table number, seats booked)], requirements
     ("anna.rossi", 0, 4, [(1, 4)], [(True, "1 peanut allergy"), (False, "1 vegan")]),
     ("paolo.bianchi", 1, 2, [(6, 2)], []),
     ("paolo.bianchi", 2, 5, [(4, 5)], [(False, "2 vegetarians")]),
@@ -269,18 +286,18 @@ def seeding(session: Session): # pragma: no cover
         session.flush()  # gives the rows their ids, needed by the foreign keys below
 
         # the db wants timezone-aware datetimes: slot times are in the hut's local time
-        hut_tz = ZoneInfo("Europe/Rome")
-        slots = [Slot(start_time=datetime.combine(slot_date, start, hut_tz),
-                      end_time=datetime.combine(slot_date, end, hut_tz),
-                      created_by=users["luca.bonetti"].id,
-                      menu_id=menus[menu].id if menu is not None else None)
-                 for slot_date, start, end, menu in SLOTS]
+        slots = [Slot(start_time=start, end_time=end, created_by=users["luca.bonetti"].id)
+                 for start, end in week_slots(datetime.now(HUT_TIMEZONE).date())]
         session.add_all(slots)
         session.flush()
 
+        last_week = (SEED_WEEKS - 1) * sum(len(times) for times in WEEK_SLOTS)
+        bookings = [(username, last_week + i, party_size, assignments, requirements)
+                    for username, i, party_size, assignments, requirements in BOOKINGS]
+
         occupied_seats = {(i, number): 0
                           for i in range(len(slots)) for number in tables}
-        for _, i, party_size, assignments, _ in BOOKINGS:
+        for _, i, party_size, assignments, _ in bookings:
             assigned_seats = sum(seats for _, seats in assignments)
             if assigned_seats != party_size:
                 raise ValueError(
@@ -305,7 +322,7 @@ def seeding(session: Session): # pragma: no cover
         session.add_all(slot_tables.values())
         session.flush()
 
-        for username, i, party_size, seats, requirements in BOOKINGS:
+        for username, i, party_size, seats, requirements in bookings:
             booking = Booking(user_id=users[username].id, slot_id=slots[i].id, party_size=party_size)
             session.add(booking)
             session.flush()
@@ -349,4 +366,4 @@ app.include_router(user.router)
 app.include_router(tickets.router)
 app.include_router(services.router)
 app.include_router(counters.router)
-"""
+"""

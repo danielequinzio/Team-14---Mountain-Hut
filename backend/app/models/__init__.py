@@ -12,6 +12,7 @@ from app.models.booking import (
 from app.models.booking_requirement import BookingRequirement, BookingRequirementCreate
 from app.models.menu import Menu, MenuCreate, MenuPatch, PublicMenu, SlotMenuUpdate
 from app.models.slot import (
+    CopyWeekScheduleRequest,
     Slot,
     SlotAvailability,
     SlotCreate,
@@ -21,7 +22,17 @@ from app.models.slot import (
     SlotTableInfo,
 )
 from app.models.table import CopySlotRequest, SlotTablesAdd, Table, TableCreate
-from app.models.user import CurrentUser, ResetData, Roles, User, UserPublic, pwd_reset, UserBookingCreation, Guest
+from app.models.user import (
+    CurrentUser,
+    Guest,
+    HikerSearchResult,
+    ResetData,
+    Roles,
+    User,
+    UserBookingCreation,
+    UserPublic,
+    pwd_reset,
+)
 
 __all__ = [
     "AvailabilityResponse",
@@ -32,6 +43,7 @@ __all__ = [
     "ChangePasswordRequest",
     "BookingRequirement",
     "BookingRequirementCreate",
+    "CopyWeekScheduleRequest",
     "CurrentUser",
     "LoginRequest",
     "Menu",
@@ -61,4 +73,5 @@ __all__ = [
     "UserBookingCreation",
     "RegisterRequestEmployee",
     "Guest",
+    "HikerSearchResult",
 ]
