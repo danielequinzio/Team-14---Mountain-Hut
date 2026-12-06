@@ -12,12 +12,23 @@ import "./Menu.css";
 //   onChange  gets the new value
 //   menus     { status: "loading" | "ready" | "error", list: [{ id, text_menu, ... }], error }
 //   onReload  loads the saved menus again
+//   idPrefix  prefix of the radio group name and element ids: give each field on a page its own
+//   hideNone  hides "No menu" (an existing slot removes its menu with a separate button)
 //
 // The parent turns `value` into a request with menuRequest() (staff/menuFormat.js).
 export const EMPTY_MENU_CHOICE = { mode: "none", sourceMenuId: "", baseMenuId: "", text: "", reusable: false };
 
-export default function SlotMenuField({ value, onChange, menus, onReload, disabled = false }) {
+export default function SlotMenuField({
+  value,
+  onChange,
+  menus,
+  onReload,
+  disabled = false,
+  idPrefix = "slot-menu",
+  hideNone = false,
+}) {
   const selected = menus.list.find((menu) => String(menu.id) === String(value.sourceMenuId));
+  const modeName = `${idPrefix}-mode`;
 
   function chooseMode(mode) {
     if (mode === value.mode) return;
@@ -38,9 +49,9 @@ export default function SlotMenuField({ value, onChange, menus, onReload, disabl
     <div className="me-field">
       <fieldset className="me-modes" disabled={disabled}>
         <legend className="me-sr-only">Menu for this slot</legend>
-        <ModeOption id="none" current={value.mode} onChoose={chooseMode} label="No menu" />
-        <ModeOption id="saved" current={value.mode} onChoose={chooseMode} label="Use a saved menu" />
-        <ModeOption id="new" current={value.mode} onChoose={chooseMode} label="Write a new menu" />
+        {!hideNone && <ModeOption id="none" name={modeName} current={value.mode} onChoose={chooseMode} label="No menu" />}
+        <ModeOption id="saved" name={modeName} current={value.mode} onChoose={chooseMode} label="Use a saved menu" />
+        <ModeOption id="new" name={modeName} current={value.mode} onChoose={chooseMode} label="Write a new menu" />
       </fieldset>
 
       {value.mode === "none" && (
@@ -56,6 +67,7 @@ export default function SlotMenuField({ value, onChange, menus, onReload, disabl
           onEdit={editSelected}
           onReload={onReload}
           disabled={disabled}
+          selectId={`${idPrefix}-saved`}
         />
       )}
 
@@ -63,12 +75,12 @@ export default function SlotMenuField({ value, onChange, menus, onReload, disabl
         <>
           {value.baseMenuId && (
             <p className="me-note">
-              Based on a saved menu. When you create the slot, this slot gets its own copy: the saved menu and the
-              menus of other slots do not change.
+              Based on a saved menu. When you save, this slot gets its own copy: the saved menu and the menus of
+              other slots do not change.
             </p>
           )}
           <MenuEditor
-            id="slot-menu-text"
+            id={`${idPrefix}-text`}
             value={value.text}
             onChange={(text) => onChange({ ...value, text })}
             disabled={disabled}
@@ -88,16 +100,16 @@ export default function SlotMenuField({ value, onChange, menus, onReload, disabl
   );
 }
 
-function ModeOption({ id, current, onChoose, label }) {
+function ModeOption({ id, name, current, onChoose, label }) {
   return (
     <label className={current === id ? "me-mode me-mode--on" : "me-mode"}>
-      <input type="radio" name="slot-menu-mode" value={id} checked={current === id} onChange={() => onChoose(id)} />
+      <input type="radio" name={name} value={id} checked={current === id} onChange={() => onChoose(id)} />
       <span>{label}</span>
     </label>
   );
 }
 
-function SavedMenus({ menus, selected, sourceMenuId, onSelect, onEdit, onReload, disabled }) {
+function SavedMenus({ menus, selected, sourceMenuId, onSelect, onEdit, onReload, disabled, selectId }) {
   if (menus.status === "loading") {
     return (
       <p className="me-note" role="status">
@@ -123,11 +135,11 @@ function SavedMenus({ menus, selected, sourceMenuId, onSelect, onEdit, onReload,
 
   return (
     <div className="me-saved">
-      <label className="me-label" htmlFor="slot-menu-saved">
+      <label className="me-label" htmlFor={selectId}>
         Saved menu
       </label>
       <select
-        id="slot-menu-saved"
+        id={selectId}
         className="me-select"
         value={sourceMenuId}
         disabled={disabled}
