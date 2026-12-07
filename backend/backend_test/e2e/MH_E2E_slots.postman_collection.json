@@ -1,13 +1,13 @@
 {
   "info": {
     "name": "Mountain Hut - E2E slots",
-    "description": "End-to-end scenario for the slot and table management, run against the real running server.\n\nThe warden and tables 1 to 6 come from the seed, so start the server on a seeded db. For example, from the backend folder:\n\n    DATABASE_URL=sqlite:////tmp/mh_e2e.db SEED_DATA=true fastapi dev app/main.py\n\nThen run the collection in order with the Collection Runner or:\n\n    newman run MH_E2E_slots.postman_collection.json\n\nEvery run creates two new slots, Slot A (next Sunday, 12:00-13:30) and Slot B (the Sunday after, same hours), and 4 outdoor tables numbered after the highest existing one, so it can be repeated on the same db.\nChange `baseUrl` in the collection variables if the server is not on localhost:8000.",
+    "description": "End-to-end scenario for the slot and table management, run against the real running server.\n\nThe warden and tables 1 to 6 come from the seed, so start the server on a seeded db. For example, from the backend folder:\n\n    DATABASE_URL=sqlite:////tmp/mh_e2e.db SEED_DATA=true fastapi dev app/main.py\n\nThen run the collection in order with the Collection Runner or:\n\n    newman run MH_E2E_slots.postman_collection.json\n\nEvery run creates two new slots, Slot A (next Sunday, 15:00-16:30) and Slot B (the Sunday after, same hours), and 4 outdoor tables numbered after the highest existing one, so it can be repeated on the same db.\nChange `baseUrl` in the collection variables if the server is not on localhost:8000.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
       "name": "01 - Warden defines Slot A, a Sunday lunch",
-      "description": "Story: as a warden, I create Slot A for next Sunday at 12:00-13:30 and offer tables 1 to 6 in it.",
+      "description": "Story: as a warden, I create Slot A for next Sunday at 15:00-16:30 and offer tables 1 to 6 in it.",
       "item": [
         {
           "name": "1. Warden logs in",
@@ -102,7 +102,7 @@
           }
         },
         {
-          "name": "3. Warden creates Slot A (next Sunday 12:00-13:30)",
+          "name": "3. Warden creates Slot A (next Sunday 15:00-16:30)",
           "event": [
             {
               "listen": "prerequest",
@@ -128,11 +128,11 @@
                   "nextSunday.setDate(sunday.getDate() + 7);",
                   "",
                   "pm.collectionVariables.set(\"sundayDate\", ymd(sunday));",
-                  "pm.collectionVariables.set(\"sundayStart\", `${ymd(sunday)}T12:00:00${romeOffset(sunday)}`);",
-                  "pm.collectionVariables.set(\"sundayEnd\", `${ymd(sunday)}T13:30:00${romeOffset(sunday)}`);",
+                  "pm.collectionVariables.set(\"sundayStart\", `${ymd(sunday)}T15:00:00${romeOffset(sunday)}`);",
+                  "pm.collectionVariables.set(\"sundayEnd\", `${ymd(sunday)}T16:30:00${romeOffset(sunday)}`);",
                   "pm.collectionVariables.set(\"nextSundayDate\", ymd(nextSunday));",
-                  "pm.collectionVariables.set(\"nextSundayStart\", `${ymd(nextSunday)}T12:00:00${romeOffset(nextSunday)}`);",
-                  "pm.collectionVariables.set(\"nextSundayEnd\", `${ymd(nextSunday)}T13:30:00${romeOffset(nextSunday)}`);"
+                  "pm.collectionVariables.set(\"nextSundayStart\", `${ymd(nextSunday)}T15:00:00${romeOffset(nextSunday)}`);",
+                  "pm.collectionVariables.set(\"nextSundayEnd\", `${ymd(nextSunday)}T16:30:00${romeOffset(nextSunday)}`);"
                 ]
               }
             },
@@ -148,7 +148,7 @@
                   "const slot = pm.response.json();",
                   "pm.collectionVariables.set(\"sundaySlotId\", slot.id);",
                   "",
-                  "pm.test(\"The slot starts on Sunday at 12:00 and ends at 13:30 (hut time)\", () => {",
+                  "pm.test(\"The slot starts on Sunday at 15:00 and ends at 16:30 (hut time)\", () => {",
                   "    pm.expect(new Date(slot.start_time).getTime()).to.eql(new Date(pm.collectionVariables.get(\"sundayStart\")).getTime());",
                   "    pm.expect(new Date(slot.end_time).getTime()).to.eql(new Date(pm.collectionVariables.get(\"sundayEnd\")).getTime());",
                   "});"
@@ -559,7 +559,7 @@
           }
         },
         {
-          "name": "6. Warden creates Slot B, empty (the Sunday after, 12:00-13:30)",
+          "name": "6. Warden creates Slot B, empty (the Sunday after, 15:00-16:30)",
           "event": [
             {
               "listen": "test",
@@ -711,7 +711,7 @@
                   "const hall = JSON.parse(pm.collectionVariables.get(\"hallTableIds\"));",
                   "const outdoor = JSON.parse(pm.collectionVariables.get(\"outdoorIds\"));",
                   "",
-                  "pm.test(\"It is next Sunday at 12:00\", () => {",
+                  "pm.test(\"It is next Sunday at 15:00\", () => {",
                   "    pm.expect(new Date(slot.start_time).getTime()).to.eql(new Date(pm.collectionVariables.get(\"nextSundayStart\")).getTime());",
                   "    pm.expect(new Date(slot.end_time).getTime()).to.eql(new Date(pm.collectionVariables.get(\"nextSundayEnd\")).getTime());",
                   "});",
