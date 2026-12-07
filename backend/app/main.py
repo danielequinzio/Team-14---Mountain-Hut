@@ -75,28 +75,102 @@ TABLES = [
 
 HUT_TIMEZONE = ZoneInfo("Europe/Rome")
 SEED_WEEKS = 2  # the current week and the next one
-SLOT_DURATION = timedelta(minutes=90)
-
-# the 12:00-13:30 of the weekend is left free: the slots E2E collection creates its own slot there
-WEEKEND_SLOTS = [time(10, 30), time(13, 30), time(18, 0), time(19, 30), time(21, 0)]
-
-WEEK_SLOTS = [
-    # start times of each day, from Monday to Sunday; every slot offers all the tables
-    [time(19, 30), time(21, 0)],
-    [time(19, 30)],
-    [time(18, 0), time(19, 30), time(21, 0)],
-    [time(19, 30)],
-    [time(13, 0), time(18, 0), time(19, 30), time(21, 0)],
-    WEEKEND_SLOTS,
-    WEEKEND_SLOTS,
+DAY_SLOTS = [
+    # start, end and menu (by its name) of the slots of every day, from Monday to Sunday;
+    # every slot offers all the tables
+    (time(7, 0), time(10, 0), "Breakfast Menu"),
+    (time(12, 0), time(14, 0), "Polenta Menu"),
+    (time(19, 0), time(23, 0), "Menu Piemontese"),
 ]
 
 MENUS = [
-    # predefined menus the staff can pick for a slot
-    "Polenta concia, braised beef with red wine, apple strudel",
-    "Barley soup, canederli with melted butter and sage, panna cotta with berries",
-    "Pizzoccheri, mixed grilled vegetables, buckwheat cake",  # vegetarian
-    "Tagliatelle with porcini mushrooms, venison stew with polenta, tiramisu",
+    # predefined menus the staff can pick for a slot (the first line is the menu name)
+    (
+        'Menu Piemontese\n'
+        '- Starters\n'
+        '  - Piedmontese cured meats and toma cheese board, with breadsticks\n'
+        '  - Vitello tonnato (sliced veal in a tuna-caper sauce)\n'
+        '\n'
+        '- First Course\n'
+        '  - Agnolotti del plin (small pinched pasta) with roast gravy\n'
+        '  - Porcini mushroom risotto\n'
+        '\n'
+        '- Main Course\n'
+        '  - Beef braised in Barolo wine, with polenta\n'
+        '  - Oven-baked sea bass with rosemary potatoes\n'
+        '- Sides\n'
+        '  - Sautéed black cabbage with garlic and chili\n'
+        '  - Baked Potato with bbq sauce\n'
+        '- Dessert\n'
+        '  - Bonet (Piedmontese chocolate-amaretti pudding)\n'
+        '  - Tiramisù'
+    ),
+    (
+        'Menu Valdostano\n'
+        '- Starters\n'
+        "  - Lardo d'Arnad and mocetta (cured meat) with rye bread and honey\n"
+        '  - Fontina cheese with chestnuts\n'
+        '\n'
+        '- First Course\n'
+        '  - Zuppa alla valpellinentze (bread, cabbage and fontina soup)\n'
+        '  - Gnocchi with fontina fondue\n'
+        '\n'
+        '- Main Course\n'
+        '  - Carbonade (beef stew in red wine and spices), with polenta\n'
+        '  - Polenta concia (polenta baked with butter and fontina)\n'
+        '\n'
+        '- Sides\n'
+        '  - Savoy cabbage braised with speck\n'
+        '  - Mountain potatoes baked in their skins\n'
+        '\n'
+        '- Dessert\n'
+        '  - Tegole (thin almond biscuits)\n'
+        '  - Mountain cream with berries'
+    ),
+    (
+        'Polenta Menu\n'
+        '- Starters\n'
+        '  - Fried polenta squares with lardo and honey\n'
+        '  - Grilled polenta crostini with gorgonzola and walnuts\n'
+        '\n'
+        '- First Course\n'
+        '  - Polenta taragna (buckwheat and corn polenta with melted mountain cheese)\n'
+        '  - Polenta uncia (polenta layered with butter, sage and cheese, baked)\n'
+        '\n'
+        '- Main Course\n'
+        '  - Soft polenta with beef and red wine stew\n'
+        '  - Polenta with sausages and porcini mushrooms\n'
+        '\n'
+        '- Sides\n'
+        '  - Polenta concia (polenta baked with butter and fontina)\n'
+        '  - Polenta pasticciata (baked polenta layers with ragù and cheese)\n'
+        '\n'
+        '- Dessert\n'
+        '  - Amor polenta (corn flour and almond cake)\n'
+        '  - Polenta e osei (Bergamo sponge cake with marzipan birds)'
+    ),
+    (
+        'Breakfast Menu\n'
+        '- Hot Drinks\n'
+        '  - Espresso, cappuccino or caffè latte\n'
+        '  - Tea, herbal infusions or hot chocolate\n'
+        '\n'
+        '- Bakery\n'
+        '  - Homemade rye and wholemeal bread\n'
+        '  - Croissants and Krapfen (jam-filled doughnuts)\n'
+        '\n'
+        '- Sweet\n'
+        '  - Butter, honey and homemade berry jam\n'
+        '  - Hazelnut cake and apple strudel\n'
+        '\n'
+        '- Savory\n'
+        '  - Speck, mountain cheese and boiled eggs\n'
+        '  - Polenta with fried egg and cheese\n'
+        '\n'
+        '- Fruit & Yogurt\n'
+        '  - Mountain yogurt with muesli and berries\n'
+        '  - Fresh fruit and fruit juices'
+    ),
 ]
 
 POINTS = [
@@ -129,14 +203,12 @@ HIKES = [
 ]
 
 
-def week_slots(today: date) -> list[tuple[datetime, datetime]]: # pragma: no cover
-    # start and end of every slot, in order, from the Monday of today's week
+def week_slots(today: date) -> list[tuple[datetime, datetime, str]]: # pragma: no cover
+    # start, end and menu name of every slot, in order, from the Monday of today's week
     monday = today - timedelta(days=today.weekday())
-    starts = [datetime.combine(monday + timedelta(weeks=week, days=day), start, HUT_TIMEZONE)
-              for week in range(SEED_WEEKS)
-              for day, times in enumerate(WEEK_SLOTS)
-              for start in times]
-    return [(start, start + SLOT_DURATION) for start in starts]
+    return [(datetime.combine(day, start, HUT_TIMEZONE), datetime.combine(day, end, HUT_TIMEZONE), menu)
+            for day in (monday + timedelta(days=offset) for offset in range(7 * SEED_WEEKS))
+            for start, end, menu in DAY_SLOTS]
 
 
 BOOKINGS = [
@@ -400,17 +472,19 @@ def seeding(session: Session): # pragma: no cover
                                    password_hash=hash_password(password), role=role)
         tables = {number: Table(number=number, capacity=capacity, location=location)
                   for number, capacity, location in TABLES}
-        menus = [Menu(text_menu=text_menu, predefined=True) for text_menu in MENUS]
-        session.add_all([*users.values(), *tables.values(), *menus])
+        menus = {text_menu.split("\n", 1)[0]: Menu(text_menu=text_menu, predefined=True)
+                 for text_menu in MENUS}
+        session.add_all([*users.values(), *tables.values(), *menus.values()])
         session.flush()  # gives the rows their ids, needed by the foreign keys below
 
         # the db wants timezone-aware datetimes: slot times are in the hut's local time
-        slots = [Slot(start_time=start, end_time=end, created_by=users["luca.bonetti"].id)
-                 for start, end in week_slots(datetime.now(HUT_TIMEZONE).date())]
+        slots = [Slot(start_time=start, end_time=end, created_by=users["luca.bonetti"].id,
+                      menu_id=menus[menu].id)
+                 for start, end, menu in week_slots(datetime.now(HUT_TIMEZONE).date())]
         session.add_all(slots)
         session.flush()
 
-        last_week = (SEED_WEEKS - 1) * sum(len(times) for times in WEEK_SLOTS)
+        last_week = (SEED_WEEKS - 1) * 7 * len(DAY_SLOTS)
         bookings = [(username, last_week + i, party_size, assignments, requirements)
                     for username, i, party_size, assignments, requirements in BOOKINGS]
 
