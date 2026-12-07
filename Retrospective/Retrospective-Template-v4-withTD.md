@@ -1,4 +1,4 @@
-RETROSPECTIVE (Team ##)
+RETROSPECTIVE (Team 14)
 =====================================
 
 The retrospective should include _at least_ the following
