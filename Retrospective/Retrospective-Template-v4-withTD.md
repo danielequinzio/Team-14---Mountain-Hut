@@ -63,8 +63,8 @@ $$
 - Unit Testing:
   - Total hours estimated: 5h 45m
   - Total hours spent: 5h 25m
-  - Nr of automated unit test cases: 225 test
-  - Coverage (if available): 100%
+  - Nr of automated unit test cases: 225 
+  - Coverage (if available): 100% (backend)
 - Integration testing:
   - Total hours estimated: 4h 45m
   - Total hours spent: 5h
@@ -85,18 +85,18 @@ $$
 
 - What caused your errors in estimation (if any)?
 
-  We made mistakes in assigning story points when we defined them. For instance, MH-20 (3 points) had almost the same estimated and spent hours as MH-09 and MH-10 (5 points each). Moreover, from detailed statistics section, we can look that MH-20 has the same number of tasks of MH-10 and we have more tasks for MH-20 rather than MH-09 which it has more story points. Also, for MH-10 we had to review our implementation and make some changes (reviewing create menus and adding edit and delete for menus).
+  We made mistakes in assigning story points when we defined them. For instance, MH-20 (3 points) had almost the same estimated and spent hours as MH-09 and MH-10 (5 points each). Moreover, from detailed statistics section, we can look that MH-20 has the same number of tasks of MH-10 and we have more tasks for MH-20 rather than MH-09 which it has more story points. Also, for MH-10 we had to review our implementation and make some changes (reviewing create menus and adding edit and delete for menus). Moreover, we underestimated horizontal task because they required more effort by the team, especially to resolve technical debt, final overall testing and update technical documentation.
 
 - What lessons did you learn (both positive and negative) in this sprint?
 
-  - **Negative**: in sprint planning we need to define the tasks of each story better, to avoid under- or overestimating the work. Moreover, we need to complete work earlier, so we can check our work better and we can fix something if it's necessary.
+  - **Negative**: in sprint planning we need to define the tasks of each story better, to avoid under- or overestimating the work. 
   - **Positive**: team coordination is improving, even if there is still work to do. Adding an extra backend and frontend meeting was a good idea, because we expected some difficulties with some stories.
 
 - Which improvement goals set in the previous retrospective were you able to achieve?
 
-  - We improved our Git workflow, with better branches and merges request.
+  - We improved our Git workflow, with better branches and merges requests.
   - We partly improved communication between backend and frontend developers, especially during meetings.
-  - We improved to respect deadline that we defined to complete the work.
+  - We improved to respect deadline that we set to complete the work.
 
 - Which ones you were not able to achieve? Why?
 
@@ -105,8 +105,8 @@ $$
 - Improvement goals for the next sprint and how to achieve them (technical tasks, team coordination, etc.)
 
   - **Better daily communication**: share progress and problems in the group chat every day, especially in the first week.
-  - **Better work's time split**: some partecipants can improve their work's time splitting between two weeks of sprint, to avoid work mainly during the second week.
-  - **Plan the stories better at the start**: decide in sprint planning how to develop each story, to avoid changes during the sprint.
+  - **Better time split**: split our work more evenly across the two weeks of the sprint, so that nobody works mostly in the second week.
+  - **Plan the stories better at the start**: decide in sprint planning how to develop  each story, to avoid changes during the sprint.
   
 
 - One thing you are proud of as a Team!!
