@@ -27,6 +27,7 @@ HIKER = {
     "surname": "Rossi",
     "email": "mario.rossi@mail.example",
     "mobile_number": "+39 333 111 2222",
+    "emergency_contact": "+39 333 999 0000 - Laura Rossi",
 }
 
 

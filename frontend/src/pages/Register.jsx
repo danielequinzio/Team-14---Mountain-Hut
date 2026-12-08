@@ -39,6 +39,9 @@ function validate(values) {
   if (values.password.length < MIN_PASSWORD_LENGTH) {
     errors.password = `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
   }
+  if (!values.emergency_contact.trim()) {
+    errors.emergency_contact = "Enter a name and phone number to call in an emergency.";
+  }
   if (values.confirm !== values.password) errors.confirm = "The passwords do not match.";
 
   return errors;
@@ -93,7 +96,7 @@ export default function Register() {
       mobile_number: values.mobile_number.trim(),
       password: values.password,
       notes: values.notes.trim() || null,
-      emergency_contact: values.emergency_contact.trim() || null,
+      emergency_contact: values.emergency_contact.trim(),
     };
 
     setSubmitting(true);
@@ -227,7 +230,6 @@ export default function Register() {
 
         <FormField
           label="Emergency contact"
-          optional
           name="emergency_contact"
           value={values.emergency_contact}
           onChange={update("emergency_contact")}
