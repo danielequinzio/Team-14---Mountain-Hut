@@ -632,7 +632,7 @@ export function registerHiker({ name, surname, email, mobileNumber, notes, emerg
       email,
       mobile_number: mobileNumber,
       notes: notes || null,
-      emergency_contact: emergencyContact || null,
+      emergency_contact: emergencyContact,
     },
     "Could not create the hiker."
   );

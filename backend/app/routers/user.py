@@ -116,7 +116,7 @@ def create_hiker_profile(user: EmployeeOrWarden,
         email=email,
         mobile_number=hiker.mobile_number.strip(),
         notes=hiker.notes.strip() if hiker.notes else None,
-        emergency_contact=hiker.emergency_contact.strip() if hiker.emergency_contact else None,
+        emergency_contact=hiker.emergency_contact.strip(),
         password_hash=hash_password(password),
         role=Roles.HIKER,
         must_change_password=True,  # the password travelled by email: it must be changed at the first login

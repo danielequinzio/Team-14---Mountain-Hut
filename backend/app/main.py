@@ -52,11 +52,11 @@ USERS = [
     ("luca.bonetti", "Luca", "Bonetti", "luca.bonetti@rifugio.example", "warden", Roles.WARDEN,
      "+39 333 123 4567", "Available for on-call emergencies.", "+39 333 765 4321 - Marco Bonetti"),
     ("giulia.ferrero", "Giulia", "Ferrero", "giulia.ferrero@rifugio.example", "employee", Roles.EMPLOYEE,
-     "+39 333 234 5678", None, None),
+     "+39 333 234 5678", None, "+39 333 987 6543 - Paolo Ferrero"),
     ("anna.rossi", "Anna", "Rossi", "anna.rossi@mail.example", "hiker", Roles.HIKER,
      "+39 333 345 6789", "Vegetarian meals preferred.", "+39 333 876 5432 - Elena Rossi"),
     ("paolo.bianchi", "Paolo", "Bianchi", "paolo.bianchi@mail.example", "hiker", Roles.HIKER,
-     "+39 333 456 7890", "Arrives after 18:00.", None),
+     "+39 333 456 7890", "Arrives after 18:00.", "+39 333 654 3210 - Chiara Bianchi"),
 ]
 
 TABLES = [

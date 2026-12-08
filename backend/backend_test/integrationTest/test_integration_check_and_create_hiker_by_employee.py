@@ -37,6 +37,7 @@ HIKER = {
     "surname": "Rossi",
     "email": "mario.rossi@mail.example",
     "mobile_number": "+39 333 111 2222",
+    "emergency_contact": "+39 333 999 0000 - Laura Rossi",
 }
 
 GUEST = {
@@ -197,11 +198,11 @@ def test_employee_creates_hiker_profile(as_employee, session, sent_emails):
     assert (account.recipient, account.username) == ("mario.rossi@mail.example", "mario.rossi")
 
 
-def test_employee_create_hiker_without_optional_fields(as_employee, session, sent_emails):
+def test_employee_create_hiker_without_notes(as_employee, session, sent_emails):
     assert as_employee.post(HIKER_URL, json=HIKER).status_code == 201
 
     [saved] = stored_hikers(session)
-    assert (saved.notes, saved.emergency_contact) == (None, None)
+    assert saved.notes is None
 
 
 def test_employee_create_hiker_generates_different_passwords(as_employee, sent_emails):
@@ -245,6 +246,8 @@ def test_employee_create_hiker_other_integrity_error(as_employee, failing_commit
     ("name", ""),
     ("surname", ""),
     ("mobile_number", ""),
+    ("emergency_contact", ""),
+    ("emergency_contact", MISSING),
     ("email", "not-an-email"),
     ("email", MISSING),
 ])
