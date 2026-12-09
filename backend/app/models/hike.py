@@ -72,6 +72,12 @@ class PartyMember(SQLModel, table=True):
     emergency_contact: str
 
 
+class PartyMemberCreate(SQLModel):
+    name: str
+    surname: str
+    emergency_contact: str
+
+
 class HikeTimes(SQLModel):
     # the times of a hiker's hike, shared by HikeCreate and HikeCopy
     start_time: datetime
@@ -98,6 +104,7 @@ class HikeTimes(SQLModel):
 class HikeCopy(HikeTimes):
     # what the hiker sends to follow a popular hike: which one, and the times of their own hike
     hike_id: int
+    party_members: list[PartyMemberCreate] | None = None
 
 
 class HikeCreate(HikeTimes):
@@ -107,6 +114,7 @@ class HikeCreate(HikeTimes):
     destination_name: str
     description: str | None = None
     point_ids: list[int] | None = None  # None or []: a hike without points of interest
+    party_members: list[PartyMemberCreate] | None = None
 
     _clean_description = field_validator("description")(blank_to_none)
 
@@ -158,6 +166,13 @@ class PointPublic(SQLModel):
     predefined: bool
 
 
+class PartyMemberPublic(SQLModel):
+    id: int
+    name: str
+    surname: str
+    emergency_contact: str
+
+
 class PopularHikePublic(SQLModel):
     # a suggested hike: a template with no times, only how long it takes on average
     id: int
@@ -180,6 +195,7 @@ class HikePublic(SQLModel):
     arrived: bool
     suggested: bool
     points: list[PointPublic]
+    party_members: list[PartyMemberPublic]
 
 
 class ActiveHikePublic(HikePublic):
