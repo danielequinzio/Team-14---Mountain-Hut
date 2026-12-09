@@ -20,6 +20,8 @@ from app.models import (
     PopularHikePublic,
     Roles,
     User,
+    Notification, 
+    OverdueHikePublic,
 )
 from app.models.hike import HUT_TIMEZONE
 from app.services.auth import require_role
@@ -259,3 +261,52 @@ def set_safe_arrival(
     session.commit()  # a single update: no transaction block needed
     session.refresh(hike)
     return HikePublic(**hike.model_dump(), points=_points_of(session, [hike])[hike_id])
+
+
+# ---------- MH-24: overdue hikes ----------
+
+# how long a solved emergency (the hiker arrived after an alert) stays in the list,
+# counted from the expected arrival: long enough for the staff page to show its popup
+RETURNED_VISIBLE_HOURS = 24
+
+
+@router.get(
+    "/overdue",
+    response_model=list[OverdueHikePublic],
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(no_cache)],  # polled by the staff page: always the current state
+)
+def get_overdue_hikes(session: SessionDep, user: EmployeeOrWarden):
+   
+    returned_since = datetime.now(timezone.utc) - timedelta(hours=RETURNED_VISIBLE_HOURS)
+    latest = (
+        select(Notification.hike_id, func.max(Notification.missing_hours).label("missing_hours"))
+        .group_by(Notification.hike_id)
+        .subquery()
+    )
+    rows = session.exec(
+        select(Hike, User, latest.c.missing_hours)
+        .join(User, User.id == Hike.hiker_id)
+        .join(latest, latest.c.hike_id == Hike.id)
+        .where(
+            Hike.suggested == False,  
+            # still missing, or arrived after the alert not long ago (emergency solved)
+            (Hike.arrived == False) | (col(Hike.expected_arrival) > returned_since),  
+        )
+        # the missing hikers first, the most late first
+        .order_by(col(Hike.arrived), latest.c.missing_hours.desc(), col(Hike.expected_arrival))
+    ).all()
+    points = _points_of(session, [hike for hike, _, _ in rows])
+    return [
+        OverdueHikePublic(
+            **hike.model_dump(),
+            hiker_username=hiker.username,
+            hiker_name=hiker.name,
+            hiker_surname=hiker.surname,
+            hiker_mobile_number=hiker.mobile_number,
+            emergency_contact=hiker.emergency_contact,
+            missing_hours=missing_hours,
+            points=points[hike.id],
+        )
+        for hike, hiker, missing_hours in rows
+    ]
