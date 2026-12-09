@@ -392,3 +392,64 @@ def send_overdue_alert(recipients: list[str], alert: OverdueAlert) -> None:
         _send(compose_overdue_email(recipients, alert))
     except (smtplib.SMTPException, OSError, ValueError):  # ValueError: malformed address
         logger.exception("Overdue alert for hike #%d not sent", alert.hike_id)
+
+
+# ---------- overdue hike solved: email to the wardens ----------
+
+@dataclass(frozen=True)
+class ArrivalAlert:
+    # the hiker of an overdue hike confirmed the safe arrival: the emergency is over
+    hike_id: int
+    hike_name: str
+    destination_name: str
+    expected_arrival: datetime
+    arrived_at: datetime
+    hiker_name: str | None
+    hiker_mobile: str | None
+
+
+def format_delay(alert: ArrivalAlert) -> str:
+    minutes = max(0, int((alert.arrived_at - alert.expected_arrival).total_seconds() // 60))
+    return f"{minutes // 60}h {minutes % 60:02d}m"
+
+
+def compose_arrival_email(recipients: list[str], alert: ArrivalAlert) -> EmailMessage:
+    lines = [
+        "Hello,",
+        "",
+        "the hiker of an overdue hike confirmed the safe arrival: the emergency is over.",
+        "",
+        f"Hike: {alert.hike_name}",
+        f"Destination: {alert.destination_name}",
+        f"Expected arrival: {alert.expected_arrival.astimezone(HUT_TIMEZONE):%d/%m/%Y %H:%M}",
+        f"Arrival confirmed: {alert.arrived_at.astimezone(HUT_TIMEZONE):%d/%m/%Y %H:%M}",
+        f"Late by: {format_delay(alert)}",
+    ]
+    if alert.hiker_name:
+        lines.append(f"Hiker: {alert.hiker_name}")
+    if alert.hiker_mobile:
+        lines.append(f"Hiker mobile number: {alert.hiker_mobile}")
+
+    message = EmailMessage()
+    # same "#id - hiker" as the overdue emails, so the two end up next to each other
+    hiker = f" - {alert.hiker_name}" if alert.hiker_name else ""
+    message["Subject"] = f"Hike #{alert.hike_id}{hiker} - arrived safely"
+    message["From"] = EMAIL_FROM
+    message["To"] = ", ".join(recipients)
+    message.set_content("\n".join(lines))
+    return message
+
+
+def send_hike_arrived(recipients: list[str], alert: ArrivalAlert) -> None:
+    # runs after the safe arrival is committed (background task): a failure here is only logged
+    if not recipients:
+        logger.warning("No warden with an email: arrival of hike #%d not sent", alert.hike_id)
+        return
+    if not SMTP_HOST:
+        logger.warning("SMTP_HOST not set: arrival of hike #%d not sent", alert.hike_id)
+        return
+
+    try:
+        _send(compose_arrival_email(recipients, alert))
+    except (smtplib.SMTPException, OSError, ValueError):  # ValueError: malformed address
+        logger.exception("Arrival of hike #%d not sent", alert.hike_id)

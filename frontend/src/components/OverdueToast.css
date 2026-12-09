@@ -5,6 +5,7 @@
   --ot-muted: #8d98a8;
   --ot-amber: #e9b864;
   --ot-red: #e5674f;
+  --ot-green: #6cc48a;
   --ot-ink: #1a1306; /* dark text on the coloured header */
 
   position: fixed;
@@ -24,6 +25,7 @@
 }
 .ot--warning { --ot-sev: var(--ot-amber); }
 .ot--danger  { --ot-sev: var(--ot-red); }
+.ot--ok      { --ot-sev: var(--ot-green); }
 
 /* in and out from the right edge, where the popup lives */
 @keyframes ot-in {
@@ -91,6 +93,7 @@
 .ot__dot.is-active { width: 18px; border-radius: 4px; opacity: 1; }
 .ot__dot--warning { background: var(--ot-amber); }
 .ot__dot--danger  { background: var(--ot-red); }
+.ot__dot--ok      { background: var(--ot-green); }
 
 .ot__btn { height: 30px; padding: 0 12px; border-radius: 6px; font-size: 13px; font-weight: 600; display: flex; align-items: center; white-space: nowrap; }
 .ot__btn--ghost { color: var(--ot-text); border: 1px solid #3a4556; }

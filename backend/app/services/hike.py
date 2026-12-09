@@ -14,6 +14,13 @@ FIRST_ALERT_HOURS = 2  # a hike is overdue after 2 hours of delay
 LAST_ALERT_HOURS = 6   # the last notification is the one at 6 hours
 
 
+def warden_emails(session: Session) -> list[str]:
+    """Who gets the overdue-hike emails: every warden with an email."""
+    return list(session.exec(
+        select(User.email).where(User.role == Roles.WARDEN, col(User.email).is_not(None))
+    ).all())
+
+
 def check_overdue_hikes() -> None:
     """Runs every minute: one notification per overdue hike and per whole hour of delay (2 to 6).
 
@@ -68,9 +75,7 @@ def check_overdue_hikes() -> None:
             return
         session.commit()
 
-        wardens = session.exec(
-            select(User.email).where(User.role == Roles.WARDEN, col(User.email).is_not(None))
-        ).all()
+        wardens = warden_emails(session)
 
     # after the commit: a failed email must not undo the notifications
     logger.info("New overdue notifications for %d hike(s)", len(alerts))

@@ -58,7 +58,8 @@ class Notification(SQLModel, table=True):
     hike_id: int = Field(foreign_key="hike.id")
     missing_hours: int
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    notified: bool = False  # a staff member pressed "Got it" on the popup
+    # a staff member pressed "Got it" on the popup: saw the hike overdue, or arrived after the alert
+    notified: bool = False
 
 
 class PartyMember(SQLModel, table=True):

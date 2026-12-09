@@ -62,7 +62,7 @@ async def lifespan(app: FastAPI):
         seed_hikes(session)  # after seed_points: the hikes go through the predefined points
         seed_overdue_hike(session)  # after seeding and seed_hikes: needs the sample hiker and a popular hike
 
-    scheduler.add_job(check_overdue_hikes, "interval", minutes=1,
+    scheduler.add_job(check_overdue_hikes, "interval", seconds=15,
                       id="check_overdue_hikes", replace_existing=True)
     scheduler.start()
     yield

@@ -1,7 +1,7 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlmodel import col, func, select
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from sqlmodel import col, func, select, update
 
 from datetime import datetime, timedelta, timezone
 
@@ -25,7 +25,9 @@ from app.models import (
 )
 from app.models.hike import HUT_TIMEZONE
 from app.services.auth import require_role
+from app.services.hike import warden_emails
 from app.services.http import no_cache
+from app.services.notification import ArrivalAlert, send_hike_arrived
 from app.services.user import EmployeeOrWarden
 
 router = APIRouter(prefix="/hike", tags=["hike"])
@@ -250,16 +252,34 @@ def set_safe_arrival(
     hike_id: int,
     session: SessionDep,
     user: Annotated[CurrentUser, Depends(require_role(Roles.HIKER))],
+    background_tasks: BackgroundTasks,
 ):
     # only the hiker's own hike: someone else's (or a popular one, with no hiker) looks like a missing one
     hike = session.exec(select(Hike).where(Hike.id == hike_id, Hike.hiker_id == user.id)).first()
     if hike is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Hike not found")
 
-    hike.arrived = True
-    session.add(hike)
-    session.commit()  # a single update: no transaction block needed
+    with transaction(session):  # the hike and its alerts together, or neither
+        hike.arrived = True
+        session.add(hike)
+        # an overdue hike: its alerts become unseen again, so the staff popup is forced to be shown as the hiker arrived
+        reset = session.exec(update(Notification).where(Notification.hike_id == hike_id).values(notified=False))
+        was_overdue = reset.rowcount > 0  # the wardens got an overdue email: tell them it is over
     session.refresh(hike)
+
+    if was_overdue:
+        hiker = session.get(User, user.id)
+        # after the commit, as a background task: a failed email must not undo the arrival
+        background_tasks.add_task(send_hike_arrived, warden_emails(session), ArrivalAlert(
+            hike_id=hike_id,
+            hike_name=hike.name,
+            destination_name=hike.destination_name,
+            expected_arrival=hike.expected_arrival,
+            arrived_at=datetime.now(timezone.utc),
+            hiker_name=f"{hiker.name} {hiker.surname}" if hiker else None,
+            hiker_mobile=hiker.mobile_number if hiker else None,
+        ))
+
     return HikePublic(**hike.model_dump(), points=_points_of(session, [hike])[hike_id])
 
 
@@ -298,8 +318,8 @@ def get_overdue_hikes(session: SessionDep, user: EmployeeOrWarden):
             # still missing, or arrived after the alert not long ago (emergency solved)
             (Hike.arrived == False) | (col(Hike.expected_arrival) > returned_since),  
         )
-        # the missing hikers first, the most late first
-        .order_by(col(Hike.arrived), latest.c.missing_hours.desc(), col(Hike.expected_arrival))
+        # the hikers who arrived (solved emergencies) first, then the missing ones; the most late first
+        .order_by(col(Hike.arrived).desc(), latest.c.missing_hours.desc(), col(Hike.expected_arrival))
     ).all()
     points = _points_of(session, [hike for hike, *_ in rows])
     return [

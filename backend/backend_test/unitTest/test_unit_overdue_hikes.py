@@ -160,7 +160,7 @@ def test_no_overdue_hike_gives_an_empty_list_without_loading_points():
 
 # ---------- Tests: query ----------
 
-def test_query_only_takes_flagged_hikes_missing_first_and_most_late_first():
+def test_query_only_takes_flagged_hikes_arrived_first_and_most_late_first():
     session = FakeSession([ExecResult(all=[])])
 
     get_overdue_hikes(session, STAFF)
@@ -176,7 +176,7 @@ def test_query_only_takes_flagged_hikes_missing_first_and_most_late_first():
     assert "hike.suggested = 0" in query
     # still missing, or arrived recently (solved emergency)
     assert "hike.arrived = 0 OR hike.expected_arrival >" in query
-    assert "ORDER BY hike.arrived, anon_1.missing_hours DESC, hike.expected_arrival" in query
+    assert "ORDER BY hike.arrived DESC, anon_1.missing_hours DESC, hike.expected_arrival" in query
 
 
 def test_query_keeps_solved_emergencies_only_for_the_visible_window():

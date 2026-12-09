@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "./OverdueToast.css";
 
-// alerts: [{ id, hiker_name, hike_name, expected_arrival }]  (expected_arrival = ISO string)
+// alerts: [{ id, hiker_name, hike_name, expected_arrival, arrived }]  (expected_arrival = ISO string;
+//          arrived = the hiker confirmed the safe arrival after the alert: shown in green)
 // onAcknowledge(id): called on "Got it" (e.g. PATCH /alerts/:id/ack)
 // onDetails(alert):  called on "Details" (e.g. navigate(`/hikes/${alert.hike_id}`))
 // leaving: true while the popup plays its exit animation, just before it is removed
@@ -17,7 +18,7 @@ export default function OverdueToast({ alerts, onAcknowledge, onDetails, leaving
     return () => clearInterval(t);
   }, []);
 
-  // most overdue first
+  // the hikers who arrived first (as GET /hike/overdue), then the missing ones; the most overdue first
   const list = useMemo(
     () =>
       alerts
@@ -25,7 +26,7 @@ export default function OverdueToast({ alerts, onAcknowledge, onDetails, leaving
           ...a,
           missingMin: Math.max(0, Math.floor((now - new Date(a.expected_arrival)) / 60_000)),
         }))
-        .sort((a, b) => b.missingMin - a.missingMin),
+        .sort((a, b) => Number(Boolean(b.arrived)) - Number(Boolean(a.arrived)) || b.missingMin - a.missingMin),
     [alerts, now]
   );
 
@@ -37,7 +38,7 @@ export default function OverdueToast({ alerts, onAcknowledge, onDetails, leaving
   if (list.length === 0) return null;
 
   const current = list[Math.min(index, list.length - 1)];
-  const severity = current.missingMin >= 240 ? "danger" : "warning";
+  const severity = severityOf(current);
   const multi = list.length > 1;
 
   const prev = () => setIndex((i) => (i - 1 + list.length) % list.length);
@@ -51,8 +52,8 @@ export default function OverdueToast({ alerts, onAcknowledge, onDetails, leaving
       inert={leaving}
     >
       <div className="ot__head">
-        <span className="ot__icon" aria-hidden="true">⚠</span>
-        <span className="ot__label">HIKER OVERDUE</span>
+        <span className="ot__icon" aria-hidden="true">{current.arrived ? "✓" : "⚠"}</span>
+        <span className="ot__label">{current.arrived ? "HIKER ARRIVED" : "HIKER OVERDUE"}</span>
         {multi && <span className="ot__count">{index + 1}/{list.length}</span>}
       </div>
 
@@ -61,7 +62,11 @@ export default function OverdueToast({ alerts, onAcknowledge, onDetails, leaving
         <Row label="Hiker" value={current.hiker_name} />
         <Row label="Hike" value={current.hike_name} />
         <Row label="Expected" value={formatTime(current.expected_arrival)} />
-        <Row label="Missing for" value={formatMissing(current.missingMin)} accent />
+        {current.arrived ? (
+          <Row label="Status" value="Arrived safely" accent />
+        ) : (
+          <Row label="Missing for" value={formatMissing(current.missingMin)} accent />
+        )}
       </dl>
 
       <div className="ot__foot">
@@ -72,7 +77,7 @@ export default function OverdueToast({ alerts, onAcknowledge, onDetails, leaving
               {list.map((a, i) => (
                 <button
                   key={a.id}
-                  className={`ot__dot ot__dot--${a.missingMin >= 240 ? "danger" : "warning"} ${i === index ? "is-active" : ""}`}
+                  className={`ot__dot ot__dot--${severityOf(a)} ${i === index ? "is-active" : ""}`}
                   onClick={() => setIndex(i)}
                   aria-label={`Alert ${i + 1}`}
                   aria-current={i === index}
@@ -93,6 +98,11 @@ export default function OverdueToast({ alerts, onAcknowledge, onDetails, leaving
       </div>
     </div>
   );
+}
+
+function severityOf(alert) {
+  if (alert.arrived) return "ok";
+  return alert.missingMin >= 240 ? "danger" : "warning";
 }
 
 function Row({ label, value, accent }) {

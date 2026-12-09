@@ -5,7 +5,7 @@ import { useAuth } from "../auth/AuthContext";
 import { isStaff } from "../auth/roles";
 import { acknowledgeNotification, getNotification } from "../api";
 
-const RELOAD_MS = 60_000; // same pace as the Active hikes page
+const RELOAD_MS = 15_000; // same pace as the Active hikes page
 const DETAILS_PATH = "/staff/active-hikes"; // "Details" opens it; the popup steps aside there
 const LEAVE_MS = 220; // length of the exit animation (ot-out in OverdueToast.css)
 
@@ -13,16 +13,17 @@ function prefersReducedMotion() {
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 }
 
-// GET /hike/overdue -> the shape OverdueToast expects. Hikers who already arrived and alerts
-// already acknowledged need no popup (a newer notification comes back unacknowledged).
+// GET /hike/overdue -> the shape OverdueToast expects. Alerts already acknowledged need no popup:
+// a newer notification, or the hiker's safe arrival, comes back unacknowledged.
 function toAlerts(hikes) {
   return hikes
-    .filter((hike) => !hike.arrived && !hike.notified)
+    .filter((hike) => !hike.notified)
     .map((hike) => ({
       id: hike.id,
       hiker_name: `${hike.hiker_name} ${hike.hiker_surname}`,
       hike_name: hike.name,
       expected_arrival: hike.expected_arrival,
+      arrived: hike.arrived,
     }));
 }
 
