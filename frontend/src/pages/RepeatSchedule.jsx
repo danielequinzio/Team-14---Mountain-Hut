@@ -327,27 +327,29 @@ function WeekPreview({ start, state }) {
   }
 
   return (
-    <ul className="rs-days" aria-label="Slots of the week to copy">
-      {Array.from({ length: 7 }, (_, index) => addDays(start, index)).map((day) => {
-        const slots = (byDay.get(day) ?? []).sort((a, b) => a.start_time.localeCompare(b.start_time));
-        return (
-          <li key={day} className="rs-day">
-            <span className="rs-day-name">{formatShortDay(day)}</span>
-            {slots.length === 0 ? (
-              <span className="rs-day-empty">No slots</span>
-            ) : (
-              <span className="rs-times">
-                {slots.map((slot) => (
-                  <span key={slot.id} className="rs-time">
-                    {formatTimeRange(slot.start_time, slot.end_time)}
-                  </span>
-                ))}
-              </span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <section className="rs-days-scroll" aria-label="Scrollable weekly slot preview">
+      <ul className="rs-days" aria-label="Slots of the week to copy">
+        {Array.from({ length: 7 }, (_, index) => addDays(start, index)).map((day) => {
+          const slots = (byDay.get(day) ?? []).sort((a, b) => a.start_time.localeCompare(b.start_time));
+          return (
+            <li key={day} className="rs-day">
+              <span className="rs-day-name">{formatShortDay(day)}</span>
+              {slots.length === 0 ? (
+                <span className="rs-day-empty">No slots</span>
+              ) : (
+                <span className="rs-times">
+                  {slots.map((slot) => (
+                    <span key={slot.id} className="rs-time">
+                      {formatTimeRange(slot.start_time, slot.end_time)}
+                    </span>
+                  ))}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

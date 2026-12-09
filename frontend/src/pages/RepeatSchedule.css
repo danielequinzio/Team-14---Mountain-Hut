@@ -261,3 +261,13 @@
     flex-basis: 100%;
   }
 }
+
+.rs-days-scroll {
+  max-height: 320px;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 6px;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
