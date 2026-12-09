@@ -1,0 +1,81 @@
+.ot {
+  --ot-bg: #151c27;
+  --ot-border: #2a3443;
+  --ot-text: #eef2f6;
+  --ot-muted: #8d98a8;
+  --ot-amber: #e9b864;
+  --ot-red: #e5674f;
+  --ot-ink: #1a1306; /* dark text on the coloured header */
+
+  position: fixed;
+  top: 84px; /* under your navbar, adjust */
+  right: 16px;
+  z-index: 1000;
+  width: 320px;
+  box-sizing: border-box;
+  overflow: hidden; /* clips the header bar to the rounded corners */
+  background: var(--ot-bg);
+  border: 1px solid var(--ot-border);
+  border-radius: 10px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+  color: var(--ot-text);
+  font-size: 14px;
+  animation: ot-in 0.2s ease-out;
+}
+.ot--warning { --ot-sev: var(--ot-amber); }
+.ot--danger  { --ot-sev: var(--ot-red); }
+
+@keyframes ot-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* :where() keeps this reset weaker than the button classes below, so they still apply */
+.ot :where(button) {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.ot button:focus-visible { outline: 2px solid var(--ot-amber); outline-offset: 2px; }
+
+.ot__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  background: var(--ot-sev);
+  color: var(--ot-ink);
+}
+.ot__icon { font-size: 16px; }
+.ot__label { flex: 1; font-size: 12px; letter-spacing: 0.12em; font-weight: 700; }
+.ot__count { font-size: 12px; font-weight: 600; opacity: 0.8; }
+
+.ot--danger .ot__icon { animation: ot-pulse 1.2s ease-in-out infinite; }
+@keyframes ot-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .ot, .ot--danger .ot__icon { animation: none; }
+}
+
+.ot__rows { margin: 0; padding: 10px 14px 0; }
+.ot__row { display: flex; justify-content: space-between; line-height: 1.5; padding: 2px 0; }
+.ot__row dt { color: var(--ot-muted); }
+.ot__row dd { margin: 0; }
+.ot__accent { color: var(--ot-sev); font-weight: 700; font-size: 15px; }
+
+.ot__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 0 14px 12px; }
+.ot__pager { display: flex; align-items: center; gap: 5px; }
+.ot__actions { display: flex; gap: 6px; flex: none; }
+
+.ot__arrow { color: var(--ot-muted); font-size: 18px; line-height: 1; padding: 0 4px; }
+.ot__arrow:hover { color: var(--ot-text); }
+
+.ot__dot { width: 8px; height: 8px; border-radius: 50%; opacity: 0.4; transition: width 0.15s, opacity 0.15s; }
+.ot__dot.is-active { width: 18px; border-radius: 4px; opacity: 1; }
+.ot__dot--warning { background: var(--ot-amber); }
+.ot__dot--danger  { background: var(--ot-red); }
+
+.ot__btn { height: 30px; padding: 0 12px; border-radius: 6px; font-size: 13px; font-weight: 600; display: flex; align-items: center; white-space: nowrap; }
+.ot__btn--ghost { color: var(--ot-text); border: 1px solid #3a4556; }
+.ot__btn--ghost:hover { background: #1e2733; }
+.ot__btn--amber { background: var(--ot-amber); color: var(--ot-ink); }
+.ot__btn--amber:hover { background: #f0c67a; }

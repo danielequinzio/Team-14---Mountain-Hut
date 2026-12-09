@@ -21,9 +21,12 @@ import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import CancelBooking from "./pages/CancelBooking";
 import RegisterHike from "./pages/RegisterHike";
+import OverdueAlerts from "./components/OverdueAlerts";
 
 export default function App() {
   return (
+    <>
+    <OverdueAlerts />
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/availability" element={<Availability />} />
@@ -136,5 +139,6 @@ export default function App() {
       />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   );
 }
