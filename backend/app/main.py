@@ -1,11 +1,14 @@
+import logging
+import random
 from contextlib import asynccontextmanager
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import inspect
-from sqlmodel import Session, SQLModel, select
+from sqlmodel import Session, SQLModel, col, select
 
 from app.database import engine, transaction
 from app.models import (
@@ -23,9 +26,21 @@ from app.models import (
     User,
 )
 from app.routers import auth, availability, menu, slot, booking, hike, tables, user, point
-from app.config import CORS_ORIGINS, DATA_SEED
+from app.config import CORS_ORIGINS, DATA_SEED, OVERDUE_SEED
 from app.services.auth import hash_password
+from app.services.hike import LAST_ALERT_HOURS, check_overdue_hikes
 
+# `fastapi run` only sets up uvicorn's loggers: without this, the INFO lines of the app's
+# modules (logging.getLogger(__name__) under app/) are dropped. Only the "app" logger,
+# so libraries (e.g. apscheduler's "Running job..." every minute) stay quiet
+app_logger = logging.getLogger("app")
+app_logger.setLevel(logging.INFO)
+if not app_logger.handlers:  # the module can be imported more than once (reload, tests)
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    app_logger.addHandler(_handler)
+
+scheduler = AsyncIOScheduler()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -38,18 +53,28 @@ async def lifespan(app: FastAPI):
     add_slot_menu_id()
     add_user_profile_columns()
     make_user_email_nullable()  # after add_user_profile_columns: the copy needs every column
+    update_warden_seed_email()
 
     # add some sample data the first time the db is created
     with Session(engine) as session:
         seeding(session)
         seed_points(session)
         seed_hikes(session)  # after seed_points: the hikes go through the predefined points
-    yield
+        seed_overdue_hike(session)  # after seeding and seed_hikes: needs the sample hiker and a popular hike
 
+    scheduler.add_job(check_overdue_hikes, "interval", minutes=1,
+                      id="check_overdue_hikes", replace_existing=True)
+    scheduler.start()
+    yield
+    scheduler.shutdown()
+
+
+OLD_WARDEN_EMAIL = "luca.bonetti@rifugio.example"
+WARDEN_EMAIL = "wardermh14@gmail.com"  # a real inbox: the overdue hike alerts are sent here
 
 USERS = [
     # username, name, surname, email, password, role, mobile number, notes, emergency contact
-    ("luca.bonetti", "Luca", "Bonetti", "luca.bonetti@rifugio.example", "warden", Roles.WARDEN,
+    ("luca.bonetti", "Luca", "Bonetti", WARDEN_EMAIL, "warden", Roles.WARDEN,
      "+39 333 123 4567", "Available for on-call emergencies.", "+39 333 765 4321 - Marco Bonetti"),
     ("giulia.ferrero", "Giulia", "Ferrero", "giulia.ferrero@rifugio.example", "employee", Roles.EMPLOYEE,
      "+39 333 234 5678", None, "+39 333 987 6543 - Paolo Ferrero"),
@@ -433,6 +458,23 @@ def add_slot_menu_id(): # pragma: no cover
         connection.exec_driver_sql('ALTER TABLE "slot" ADD COLUMN menu_id INTEGER REFERENCES menu (id)')
 
 
+def update_warden_seed_email(): # pragma: no cover
+    # older dbs were seeded with a sample address: move the seeded warden to the real one,
+    # only if the email was never changed and the new one isn't taken (emails are unique)
+    inspector = inspect(engine)
+    if not inspector.has_table("user"):
+        return
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            """
+            UPDATE user SET email = ?
+            WHERE username = 'luca.bonetti' AND email = ?
+              AND NOT EXISTS (SELECT 1 FROM user WHERE email = ?)
+            """,
+            (WARDEN_EMAIL, OLD_WARDEN_EMAIL, WARDEN_EMAIL),
+        )
+
+
 def seed_points(session: Session): # pragma: no cover
     # reference data, not sample data: added even without SEED_DATA, and also to a db created before points existed
     if session.exec(select(Point)).first():
@@ -455,6 +497,53 @@ def seed_hikes(session: Session): # pragma: no cover
             session.add(hike)
             session.flush()  # gives the hike its id, needed by hike_point
             session.add_all([HikePoint(hike_id=hike.id, point_id=points[stop].id) for stop in stops])
+
+
+OVERDUE_HOURS = 5
+
+
+def seed_overdue_hike(session: Session): # pragma: no cover
+    # OVERDUE_SEED: every sample hiker gets a copy of a popular hike that should have ended 5 hours ago,
+    # a different hike each, picked at random
+    if not OVERDUE_SEED:
+        return
+    usernames = [username for username, *_, role, _, _, _ in USERS if role == Roles.HIKER]
+    hikers = session.exec(select(User).where(col(User.username).in_(usernames))).all()
+    populars = session.exec(
+        select(Hike).where(col(Hike.name).in_([name for name, *_ in HIKES]), Hike.suggested == True)  # noqa: E712
+    ).all()
+    if not hikers or not populars:
+        return
+
+    now = datetime.now(timezone.utc)
+    # the sample hikers' hikes still in the alert window (late, but not past the last alert hour)
+    active = session.exec(select(Hike).where(
+        col(Hike.hiker_id).in_([hiker.id for hiker in hikers]),
+        Hike.suggested == False,  # noqa: E712
+        Hike.arrived == False,    # noqa: E712
+        Hike.expected_arrival < now,
+        Hike.expected_arrival > now - timedelta(hours=LAST_ALERT_HOURS + 1),
+    )).all()
+    # a new hike only for the hikers without one, and never one that another hiker is still on
+    waiting = [hiker for hiker in hikers if hiker.id not in {hike.hiker_id for hike in active}]
+    free = [popular for popular in populars if popular.name not in {hike.name for hike in active}]
+    if not waiting or not free:
+        return
+
+    expected_arrival = now - timedelta(hours=OVERDUE_HOURS)
+    with transaction(session):
+        # zip stops at the shorter list: with more hikers than free hikes, the extra hikers wait
+        for hiker, popular in zip(waiting, random.sample(free, min(len(waiting), len(free)))):
+            point_ids = session.exec(
+                select(HikePoint.point_id).where(HikePoint.hike_id == popular.id).order_by(HikePoint.id)
+            ).all()
+            hike = Hike(hiker_id=hiker.id, name=popular.name, destination_name=popular.destination_name,
+                        description=popular.description, duration_minutes=popular.duration_minutes,
+                        start_time=expected_arrival - timedelta(minutes=popular.duration_minutes),
+                        expected_arrival=expected_arrival)
+            session.add(hike)
+            session.flush()  # gives the hike its id, needed by hike_point
+            session.add_all([HikePoint(hike_id=hike.id, point_id=point_id) for point_id in point_ids])
 
 
 def seeding(session: Session): # pragma: no cover

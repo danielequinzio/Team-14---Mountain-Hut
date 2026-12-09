@@ -11,6 +11,7 @@ services:
       SECRET_KEY: dev-only-secret-key-change-me-in-production
       ACCESS_TOKEN_EXPIRE_MINUTES: 30
       SEED_DATA: "true"   # "true" = fill an empty db with sample data on startup
+      OVERDUE_SEED: "true"   # "true" = on startup, give the sample hiker a hike 5 hours late (overdue alerts demo)
       CORS_ORIGINS: http://localhost:3000,http://localhost:5173,http://localhost:8080,http://127.0.0.1:3000,http://127.0.0.1:5173,http://127.0.0.1:8080
       SESSION_COOKIE_SECURE: "false"
       SMTP_HOST: smtp.gmail.com #mailpit #for testing only.

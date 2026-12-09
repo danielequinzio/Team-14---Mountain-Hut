@@ -15,6 +15,7 @@ from app.config import (
     SMTP_USERNAME,
 )
 from app.models import Booking, BookingRequirementCreate, ResetData, Slot, User
+from app.models.hike import HUT_TIMEZONE
 from app.services.booking import slot_end, slot_start
 from app.services.email_template import (
     render_account_html,
@@ -326,3 +327,68 @@ def send_booking_cancellation(cancellation: BookingConfirmation) -> None:
         _send(message)
     except (smtplib.SMTPException, OSError, ValueError):  # ValueError: malformed address
         logger.exception("Cancellation email %s not sent", cancellation.reference)
+
+
+# ---------- overdue hike: email to the wardens ----------
+
+@dataclass(frozen=True)
+class OverdueAlert:
+    # plain data, so the email doesn't depend on the job's db session
+    hike_id: int
+    hike_name: str
+    destination_name: str
+    start: datetime | None
+    expected_arrival: datetime | None
+    missing_hours: int
+    points: tuple[str, ...]  # the points of interest the hike goes through
+    hiker_name: str | None
+    hiker_mobile: str | None
+    emergency_contact: str | None
+
+
+def compose_overdue_email(recipients: list[str], alert: OverdueAlert) -> EmailMessage:
+    lines = [
+        "Hello,",
+        "",
+        f"the hiker has not arrived: the hike is {alert.missing_hours} hours late.",
+        "",
+        f"Hike: {alert.hike_name}",
+        f"Destination: {alert.destination_name}",
+    ]
+    if alert.start:
+        lines.append(f"Departure: {alert.start.astimezone(HUT_TIMEZONE):%d/%m/%Y %H:%M}")
+    if alert.expected_arrival:
+        lines.append(f"Expected arrival: {alert.expected_arrival.astimezone(HUT_TIMEZONE):%d/%m/%Y %H:%M}")
+    if alert.points:
+        lines.append("Points of interest on the route:")
+        lines += [f"- {point}" for point in alert.points]
+    if alert.hiker_name:
+        lines.append(f"Hiker: {alert.hiker_name}")
+    if alert.hiker_mobile:
+        lines.append(f"Hiker mobile number: {alert.hiker_mobile}")
+    if alert.emergency_contact:
+        lines.append(f"Emergency contact: {alert.emergency_contact}")
+
+    message = EmailMessage()
+    # unique per hike: hikes copied from the same popular hike share the name
+    hiker = f" - {alert.hiker_name}" if alert.hiker_name else ""
+    message["Subject"] = f"Overdue hike #{alert.hike_id}{hiker} - {alert.missing_hours}h late"
+    message["From"] = EMAIL_FROM
+    message["To"] = ", ".join(recipients)
+    message.set_content("\n".join(lines))
+    return message
+
+
+def send_overdue_alert(recipients: list[str], alert: OverdueAlert) -> None:
+    # runs after the notification is committed: a failure here is only logged
+    if not recipients:
+        logger.warning("No warden with an email: overdue alert for hike #%d not sent", alert.hike_id)
+        return
+    if not SMTP_HOST:
+        logger.warning("SMTP_HOST not set: overdue alert for hike #%d not sent", alert.hike_id)
+        return
+
+    try:
+        _send(compose_overdue_email(recipients, alert))
+    except (smtplib.SMTPException, OSError, ValueError):  # ValueError: malformed address
+        logger.exception("Overdue alert for hike #%d not sent", alert.hike_id)
