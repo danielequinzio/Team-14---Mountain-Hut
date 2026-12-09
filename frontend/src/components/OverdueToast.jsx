@@ -4,9 +4,10 @@ import "./OverdueToast.css";
 // alerts: [{ id, hiker_name, hike_name, expected_arrival }]  (expected_arrival = ISO string)
 // onAcknowledge(id): called on "Got it" (e.g. PATCH /alerts/:id/ack)
 // onDetails(alert):  called on "Details" (e.g. navigate(`/hikes/${alert.hike_id}`))
+// leaving: true while the popup plays its exit animation, just before it is removed
 
 
-export default function OverdueToast({ alerts, onAcknowledge, onDetails }) {
+export default function OverdueToast({ alerts, onAcknowledge, onDetails, leaving = false }) {
   const [index, setIndex] = useState(0);
   const [now, setNow] = useState(() => Date.now());
 
@@ -43,14 +44,20 @@ export default function OverdueToast({ alerts, onAcknowledge, onDetails }) {
   const next = () => setIndex((i) => (i + 1) % list.length);
 
   return (
-    <div className={`ot ot--${severity}`} role="alert" aria-live="assertive">
+    <div
+      className={`ot ot--${severity}${leaving ? " ot--leaving" : ""}`}
+      role="alert"
+      aria-live="assertive"
+      inert={leaving}
+    >
       <div className="ot__head">
         <span className="ot__icon" aria-hidden="true">⚠</span>
         <span className="ot__label">HIKER OVERDUE</span>
         {multi && <span className="ot__count">{index + 1}/{list.length}</span>}
       </div>
 
-      <dl className="ot__rows">
+      {/* the key remounts the rows on every switch, so the new alert fades in */}
+      <dl className="ot__rows ot__swap" key={current.id}>
         <Row label="Hiker" value={current.hiker_name} />
         <Row label="Hike" value={current.hike_name} />
         <Row label="Expected" value={formatTime(current.expected_arrival)} />

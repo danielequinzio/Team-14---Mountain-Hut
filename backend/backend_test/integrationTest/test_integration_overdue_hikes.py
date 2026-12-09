@@ -245,3 +245,105 @@ def test_hike_flagged_by_the_job_is_listed_with_the_same_delay(staff_client, ses
 
     [hike] = overdue(staff_client)
     assert (hike["id"], hike["missing_hours"]) == (hike_id, 3)
+
+# ---------- Tests: "Got it" (POST /hike/{id}/overdue/ack) ----------
+
+def ack_url(hike_id: int) -> str:
+    return f"/hike/{hike_id}/overdue/ack"
+
+
+def notified_flags(session, hike_id: int) -> list[bool]:
+    session.expire_all()  # read what the route committed
+    return list(session.exec(
+        select(Notification.notified)
+        .where(Notification.hike_id == hike_id)
+        .order_by(Notification.missing_hours)
+    ).all())
+
+
+def test_new_overdue_hike_is_not_notified(staff_client, session, hiker):
+    notify(session, add_hike(session, hiker, timedelta(hours=3)), 2, 3)
+
+    [hike] = overdue(staff_client)
+
+    assert hike["notified"] is False
+
+
+def test_anonymous_user_cannot_acknowledge(client, session, hiker):
+    hike_id = add_hike(session, hiker, timedelta(hours=3))
+    notify(session, hike_id, 2, 3)
+
+    assert client.post(ack_url(hike_id)).status_code == 401
+    assert notified_flags(session, hike_id) == [False, False]
+
+
+def test_hiker_cannot_acknowledge(client, session, hiker):
+    hike_id = add_hike(session, hiker, timedelta(hours=3))
+    notify(session, hike_id, 2, 3)
+    login(client, hiker)
+
+    response = client.post(ack_url(hike_id))
+
+    assert response.status_code == 403
+    assert notified_flags(session, hike_id) == [False, False]
+
+
+@pytest.mark.parametrize("role", [Roles.WARDEN, Roles.EMPLOYEE])
+def test_staff_acknowledges_every_notification_of_the_hike(client, session, hiker, role):
+    hike_id = add_hike(session, hiker, timedelta(hours=3, minutes=10))
+    notify(session, hike_id, 2, 3)
+    login(client, add_user(session, "giulia.ferrero", role))
+
+    response = client.post(ack_url(hike_id))
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert notified_flags(session, hike_id) == [True, True]
+    [hike] = overdue(client)
+    assert (hike["id"], hike["notified"]) == (hike_id, True)  # still listed, marked as seen
+
+
+def test_ack_only_changes_that_hike(staff_client, session, hiker):
+    hike_id = add_hike(session, hiker, timedelta(hours=3, minutes=10))
+    other_id = add_hike(session, add_user(session, "paolo.bianchi"), timedelta(hours=2, minutes=10))
+    notify(session, hike_id, 2, 3)
+    notify(session, other_id, 2)
+
+    assert staff_client.post(ack_url(hike_id)).status_code == 204
+
+    assert notified_flags(session, other_id) == [False]
+    assert {hike["id"]: hike["notified"] for hike in overdue(staff_client)} == {
+        hike_id: True, other_id: False,
+    }
+
+
+def test_ack_twice_is_fine(staff_client, session, hiker):
+    hike_id = add_hike(session, hiker, timedelta(hours=3))
+    notify(session, hike_id, 2, 3)
+
+    assert staff_client.post(ack_url(hike_id)).status_code == 204
+    assert staff_client.post(ack_url(hike_id)).status_code == 204
+
+    assert notified_flags(session, hike_id) == [True, True]
+
+
+def test_ack_of_a_hike_without_notifications_is_not_found(staff_client, session, hiker):
+    not_flagged = add_hike(session, hiker, timedelta(hours=1))
+
+    for hike_id in (not_flagged, 9999):
+        response = staff_client.post(ack_url(hike_id))
+        assert response.status_code == 404
+        assert response.json() == {"detail": "No overdue notification for this hike"}
+
+
+def test_a_newer_notification_shows_the_popup_again(staff_client, session, hiker):
+    # the hiker is still missing an hour after "Got it": the new alert is not acknowledged yet
+    hike_id = add_hike(session, hiker, timedelta(hours=3, minutes=10))
+    notify(session, hike_id, 2)
+    assert staff_client.post(ack_url(hike_id)).status_code == 204
+
+    check_overdue_hikes()  # sends the 3-hour notification
+
+    assert notified_flags(session, hike_id) == [True, False]
+    [hike] = overdue(staff_client)
+    assert (hike["missing_hours"], hike["notified"]) == (3, False)

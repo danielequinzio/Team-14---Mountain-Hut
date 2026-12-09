@@ -20,14 +20,30 @@
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
   color: var(--ot-text);
   font-size: 14px;
-  animation: ot-in 0.2s ease-out;
+  animation: ot-in 0.26s cubic-bezier(0.22, 1, 0.36, 1); /* fast start, soft landing */
 }
 .ot--warning { --ot-sev: var(--ot-amber); }
 .ot--danger  { --ot-sev: var(--ot-red); }
 
+/* in and out from the right edge, where the popup lives */
 @keyframes ot-in {
-  from { opacity: 0; transform: translateY(-6px); }
+  from { opacity: 0; transform: translateX(24px); }
   to   { opacity: 1; transform: none; }
+}
+.ot--leaving {
+  animation: ot-out 0.22s ease-in forwards; /* keep in step with LEAVE_MS in OverdueAlerts.jsx */
+  pointer-events: none;
+}
+@keyframes ot-out {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateX(24px); }
+}
+
+/* switching alert: only the content fades, the card stays put */
+.ot__swap { animation: ot-swap 0.15s ease-out; }
+@keyframes ot-swap {
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
 /* :where() keeps this reset weaker than the button classes below, so they still apply */
@@ -45,6 +61,7 @@
   padding: 9px 14px;
   background: var(--ot-sev);
   color: var(--ot-ink);
+  transition: background-color 0.2s; /* amber <-> red when switching alert */
 }
 .ot__icon { font-size: 16px; }
 .ot__label { flex: 1; font-size: 12px; letter-spacing: 0.12em; font-weight: 700; }
@@ -53,14 +70,15 @@
 .ot--danger .ot__icon { animation: ot-pulse 1.2s ease-in-out infinite; }
 @keyframes ot-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) {
-  .ot, .ot--danger .ot__icon { animation: none; }
+  .ot, .ot--leaving, .ot__swap, .ot--danger .ot__icon { animation: none; }
+  .ot__head, .ot__accent { transition: none; }
 }
 
 .ot__rows { margin: 0; padding: 10px 14px 0; }
 .ot__row { display: flex; justify-content: space-between; line-height: 1.5; padding: 2px 0; }
 .ot__row dt { color: var(--ot-muted); }
 .ot__row dd { margin: 0; }
-.ot__accent { color: var(--ot-sev); font-weight: 700; font-size: 15px; }
+.ot__accent { color: var(--ot-sev); font-weight: 700; font-size: 15px; transition: color 0.2s; }
 
 .ot__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 0 14px 12px; }
 .ot__pager { display: flex; align-items: center; gap: 5px; }

@@ -280,12 +280,17 @@ def get_overdue_hikes(session: SessionDep, user: EmployeeOrWarden):
    
     returned_since = datetime.now(timezone.utc) - timedelta(hours=RETURNED_VISIBLE_HOURS)
     latest = (
-        select(Notification.hike_id, func.max(Notification.missing_hours).label("missing_hours"))
+        select(
+            Notification.hike_id,
+            func.max(Notification.missing_hours).label("missing_hours"),
+            # true only when every notification was acknowledged: a newer one shows the popup again
+            func.min(Notification.notified).label("notified"),
+        )
         .group_by(Notification.hike_id)
         .subquery()
     )
     rows = session.exec(
-        select(Hike, User, latest.c.missing_hours)
+        select(Hike, User, latest.c.missing_hours, latest.c.notified)
         .join(User, User.id == Hike.hiker_id)
         .join(latest, latest.c.hike_id == Hike.id)
         .where(
@@ -296,7 +301,7 @@ def get_overdue_hikes(session: SessionDep, user: EmployeeOrWarden):
         # the missing hikers first, the most late first
         .order_by(col(Hike.arrived), latest.c.missing_hours.desc(), col(Hike.expected_arrival))
     ).all()
-    points = _points_of(session, [hike for hike, _, _ in rows])
+    points = _points_of(session, [hike for hike, *_ in rows])
     return [
         OverdueHikePublic(
             **hike.model_dump(),
@@ -306,7 +311,21 @@ def get_overdue_hikes(session: SessionDep, user: EmployeeOrWarden):
             hiker_mobile_number=hiker.mobile_number,
             emergency_contact=hiker.emergency_contact,
             missing_hours=missing_hours,
+            notified=bool(notified),
             points=points[hike.id],
         )
-        for hike, hiker, missing_hours in rows
+        for hike, hiker, missing_hours, notified in rows
     ]
+
+
+@router.post("/{hike_id}/overdue/ack", status_code=status.HTTP_204_NO_CONTENT)
+def acknowledge_overdue_hike(hike_id: int, session: SessionDep, user: EmployeeOrWarden) -> None:
+    # "Got it" on the popup: the notifications sent so far are marked as seen. If the hiker is
+    # still missing an hour later, the job sends a new one and the popup shows up again
+    notifications = session.exec(select(Notification).where(Notification.hike_id == hike_id)).all()
+    if not notifications:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No overdue notification for this hike")
+    for notification in notifications:
+        notification.notified = True
+        session.add(notification)
+    session.commit()
