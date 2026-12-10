@@ -4,7 +4,16 @@ from dataclasses import dataclass
 from fastapi import HTTPException, status
 from sqlmodel import Session, select
 
-from app.models import Booking, BookingTable, Slot, SlotTable, Table, User
+from app.models import (
+    Booking,
+    BookingRequirement,
+    BookingTable,
+    BookingUpdate,
+    Slot,
+    SlotTable,
+    Table,
+    User,
+)
 from app.services.slot import HUT_TIMEZONE, hut_time as _hut_time, slot_end, slot_start
 
 from itertools import combinations
@@ -51,6 +60,21 @@ def find_slot(session: Session, data_date: date, data_time: time) -> Slot:
             status.HTTP_400_BAD_REQUEST,
             "Bookings are closed less than two hours before the slot",
         )
+    return slot
+
+
+def find_slot_for_staff(session: Session, data_date: date, data_time: time) -> Slot:
+    requested = _slot_datetime(data_date, data_time)
+    slot = next(
+        (
+            candidate
+            for candidate in session.exec(select(Slot)).all()
+            if slot_start(candidate) == requested
+        ),
+        None,
+    )
+    if slot is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Slot not available")
     return slot
 
 
@@ -240,3 +264,70 @@ def release_tables(session: Session, booking: Booking) -> None:
         slot_tables[row.slot_table_id].occupied_seats -= row.seats_booked
         session.delete(row)
     session.flush()
+
+
+def change_booking_for_staff(
+    session: Session, booking_id: int, data: BookingUpdate
+) -> dict:
+    booking = session.get(Booking, booking_id)
+    if booking is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
+
+    if (data.date is None) != (data.time is None):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Date and time must be changed together",
+        )
+
+    new_slot = session.get(Slot, booking.slot_id)
+    if new_slot is None:
+        raise HTTPException(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "Booking slot not found",
+        )
+    if data.date is not None and data.time is not None:
+        new_slot = find_slot_for_staff(session, data.date, data.time)
+
+    if new_slot.id != booking.slot_id and session.exec(
+        select(Booking).where(
+            Booking.user_id == booking.user_id,
+            Booking.slot_id == new_slot.id,
+            Booking.id != booking.id,
+        )
+    ).first():
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "A booking already exists for this slot",
+        )
+
+    release_tables(session, booking)
+    booking.slot_id = new_slot.id
+    if data.party_size is not None:
+        booking.party_size = data.party_size
+    if assign_tables(session, booking) is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "There are not enough seats for this party",
+        )
+
+    if data.requirements is not None:
+        requirements = session.exec(
+            select(BookingRequirement).where(
+                BookingRequirement.booking_id == booking.id
+            )
+        ).all()
+        for requirement in requirements:
+            session.delete(requirement)
+        session.flush()
+        session.add_all(
+            [
+                BookingRequirement(
+                    booking_id=booking.id,
+                    allergies=requirement.allergies,
+                    description=requirement.description,
+                )
+                for requirement in data.requirements
+            ]
+        )
+
+    return booking_response(session, booking)

@@ -22,6 +22,7 @@ from app.services.booking import (
     _hut_time,
     assign_tables,
     booking_response,
+    change_booking_for_staff,
     ensure_change_allowed,
     find_slot,
     get_user,
@@ -279,6 +280,17 @@ def update_booking(
     # MH-06: outside the block, so the email leaves only after the commit
     background_tasks.add_task(send_booking_change, change)
     return response
+
+
+@router.patch("/staff/{booking_id}")
+def update_booking_for_staff(
+    booking_id: int,
+    data: BookingUpdate,
+    session: SessionDep,
+    _user: EmployeeOrWarden,
+):
+    with booking_transaction(session):
+        return change_booking_for_staff(session, booking_id, data)
 
 
 @router.delete("/{booking_id}", status_code=status.HTTP_204_NO_CONTENT)
