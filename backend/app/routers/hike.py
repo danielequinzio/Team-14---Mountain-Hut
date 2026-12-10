@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlmodel import col, func, select
+from sqlmodel import col, func, select, delete
 
 from datetime import datetime, timedelta, timezone
 
@@ -17,6 +17,7 @@ from app.models import (
     PartyMember,
     PartyMemberCreate,
     PartyMemberPublic,
+    PartyDetails,
     Point,
     PointPublic,
     PopularHikeCreate,
@@ -52,7 +53,7 @@ def _save_party_members(
             hike_id=hike_id,
             name=member.name,
             surname=member.surname,
-            emergency_contact=member.emergency_contact,
+            phone_number=member.phone_number,
         )
         for member in party_members
     ])
@@ -116,6 +117,7 @@ def create_hike(
             expected_arrival=data.expected_arrival,
             arrived=False,
             suggested=False,
+            party_size=data.party_size, 
         )
         session.add(hike)
         session.flush()  # gives the hike its id
@@ -281,6 +283,7 @@ def copy_popular_hike(
             expected_arrival=data.expected_arrival,
             arrived=False,
             suggested=False,
+            party_size=data.party_size, 
         )
         session.add(hike)
         session.flush()  # gives the hike its id
@@ -309,6 +312,41 @@ def set_safe_arrival(
     hike.arrived = True
     session.add(hike)
     session.commit()  # a single update: no transaction block needed
+    session.refresh(hike)
+    return HikePublic(
+        **hike.model_dump(),
+        points=_points_of(session, [hike])[hike_id],
+        party_members=_party_members_of(session, [hike])[hike_id],
+    )
+
+
+def _hut_time(value: datetime) -> datetime:
+    # sqlite gives the times back without offset: they are the hut's local time
+    return value.replace(tzinfo=HUT_TIMEZONE) if value.tzinfo is None else value
+
+
+@router.put("/{hike_id}/party", response_model=HikePublic, status_code=status.HTTP_200_OK)
+def update_party(
+    hike_id: int,
+    data: PartyDetails,
+    session: SessionDep,
+    user: Annotated[CurrentUser, Depends(require_role(Roles.HIKER))],
+):
+    # only the hiker's own hike: someone else's looks like a missing one
+    hike = session.exec(select(Hike).where(Hike.id == hike_id, Hike.hiker_id == user.id)).first()
+    if hike is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Hike not found")
+    # the party can be given and updated until the hike starts (MH-23)
+    if hike.arrived or _hut_time(hike.start_time) <= datetime.now(timezone.utc):
+        raise HTTPException(status.HTTP_409_CONFLICT, "The party can only be changed before the hike starts")
+
+    # the new party replaces the old one: size and members together, or nothing
+    with transaction(session):
+        hike.party_size = data.party_size
+        session.add(hike)
+        session.exec(delete(PartyMember).where(PartyMember.hike_id == hike_id))
+        _save_party_members(session, hike_id, data.party_members or [])
+
     session.refresh(hike)
     return HikePublic(
         **hike.model_dump(),

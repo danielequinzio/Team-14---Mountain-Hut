@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi import HTTPException
 
-from app.models import CurrentUser, Hike, Point, Roles
+from app.models import CurrentUser, Hike, Point, Roles, PartyMember
 from app.routers.hike import set_safe_arrival
 
 HUT_TZ = ZoneInfo("Europe/Rome")
@@ -58,16 +58,21 @@ def test_marks_the_hike_as_arrived(mock_session, hiker, hike):
     assert (result.id, result.hiker_id, result.arrived) == (HIKE_ID, hiker.id, True)
 
 
-def test_returns_the_points_of_the_hike(mock_session, hiker, hike):
-    mock_session.exec.return_value.first.return_value = hike
-    mock_session.exec.return_value.all.return_value = [
+def test_returns_the_points_and_the_party_of_the_hike(mock_session, hiker, hike):
+    # one result per query, in the order the route runs them: hike, points, party members
+    found, points, party = MagicMock(), MagicMock(), MagicMock()
+    found.first.return_value = hike
+    points.all.return_value = [
         (HIKE_ID, Point(id=2, name="Colle Bourget", predefined=True)),
         (HIKE_ID, Point(id=1, name="Rifugio Sportinia", predefined=True)),
     ]
+    party.all.return_value = [PartyMember(id=1, hike_id=HIKE_ID, name="Marco", surname="Verdi")]
+    mock_session.exec.side_effect = [found, points, party]
 
     result = set_safe_arrival(HIKE_ID, mock_session, hiker)
 
     assert [point.name for point in result.points] == ["Colle Bourget", "Rifugio Sportinia"]
+    assert [(m.name, m.surname) for m in result.party_members] == [("Marco", "Verdi")]
 
 
 def test_looks_only_among_the_hikers_own_hikes(mock_session, hiker, hike):
