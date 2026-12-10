@@ -67,6 +67,10 @@ def change(client, booking_id: int, **payload):
     return client.patch(f"{URL}/{booking_id}", json=payload)
 
 
+def change_as_staff(client, booking_id: int, **payload):
+    return client.patch(f"{URL}/staff/{booking_id}", json=payload)
+
+
 def stored_booking(session, booking_id: int) -> Booking:
     session.expire_all()  # read what the api committed
     return session.get(Booking, booking_id)
@@ -103,6 +107,11 @@ def real_auth(as_warden):
 @pytest.fixture
 def hiker(session) -> User:
     return add_user(session, "anna.rossi", Roles.HIKER)
+
+
+@pytest.fixture
+def employee(session) -> User:
+    return add_user(session, "maria.rossi", Roles.EMPLOYEE)
 
 
 @pytest.fixture
@@ -394,3 +403,96 @@ def test_booking_whose_slot_was_deleted(as_hiker, session, lunch, sent_changes):
     assert response.status_code == 500
     assert response.json() == {"detail": "Booking slot not found"}
     assert sent_changes == []
+
+
+# ---------- Tests: staff changes ----------
+
+def test_staff_can_change_booking_without_time_limits(
+    as_hiker, employee, session, add_slot
+):
+    original_start = (datetime.now(HUT_TZ) + timedelta(hours=47)).replace(
+        second=0, microsecond=0
+    )
+    target_start = (datetime.now(HUT_TZ) + timedelta(minutes=60)).replace(
+        second=0, microsecond=0
+    )
+    original_slot = add_slot(original_start)
+    target_slot = add_slot(target_start)
+    booking_id = book(
+        as_hiker,
+        2,
+        day=original_start.date(),
+        start=original_start.time(),
+        requirements=[{"description": "Vegetarian"}],
+    )
+    login(as_hiker, employee)
+
+    response = change_as_staff(
+        as_hiker,
+        booking_id,
+        date=target_start.date().isoformat(),
+        time=target_start.time().isoformat(),
+        party_size=3,
+        requirements=[{"allergies": True, "description": "Nuts"}],
+    )
+
+    assert response.status_code == 200
+    assert response.json()["date"] == target_start.date().isoformat()
+    assert response.json()["time"] == target_start.time().isoformat()
+    assert response.json()["party_size"] == 3
+    assert stored_booking(session, booking_id).slot_id == target_slot
+    assert occupied_seats(session, original_slot) == {1: 0, 2: 0, 3: 0}
+    assert occupied_seats(session, target_slot) == {1: 0, 2: 3, 3: 0}
+    assert stored_requirements(session) == [(True, "Nuts")]
+
+
+def test_staff_change_rejects_hiker(as_hiker, session, lunch):
+    booking_id = book(as_hiker, 2)
+
+    response = change_as_staff(as_hiker, booking_id, party_size=3)
+
+    assert response.status_code == 403
+    assert stored_booking(session, booking_id).party_size == 2
+
+
+def test_staff_change_returns_not_found_for_unknown_booking(client, employee):
+    login(client, employee)
+
+    response = change_as_staff(client, 999, party_size=3)
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Booking not found"}
+
+
+def test_staff_change_rolls_back_when_target_slot_has_insufficient_seats(
+    as_hiker, employee, session, add_slot
+):
+    original_start = at(far_day(), LUNCH)
+    target_start = at(far_day(), DINNER)
+    original_slot = add_slot(original_start)
+    target_slot = add_slot(target_start, occupied={2: 4, 3: 6})
+    booking_id = book(
+        as_hiker,
+        2,
+        day=original_start.date(),
+        start=original_start.time(),
+        requirements=[{"description": "Vegetarian"}],
+    )
+    login(as_hiker, employee)
+
+    response = change_as_staff(
+        as_hiker,
+        booking_id,
+        date=target_start.date().isoformat(),
+        time=target_start.time().isoformat(),
+        party_size=7,
+        requirements=[{"allergies": True, "description": "Nuts"}],
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "There are not enough seats for this party"}
+    assert stored_booking(session, booking_id).slot_id == original_slot
+    assert stored_booking(session, booking_id).party_size == 2
+    assert occupied_seats(session, original_slot) == {1: 2, 2: 0, 3: 0}
+    assert occupied_seats(session, target_slot) == {1: 0, 2: 4, 3: 6}
+    assert stored_requirements(session) == [(False, "Vegetarian")]

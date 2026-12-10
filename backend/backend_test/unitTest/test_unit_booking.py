@@ -26,6 +26,7 @@ from app.routers.booking import (
     get_my_bookings,
     update_booking,
     create_booking_for_hiker,
+    update_booking_for_staff as update_staff_booking_route,
 )
 import app.services.booking as booking_service  
 from app.services.booking import (
@@ -35,7 +36,9 @@ from app.services.booking import (
     assign_tables,
     booking_response,
     check_availability,
+    change_booking_for_staff,
     find_slot,
+    find_slot_for_staff,
     get_free_seats,
     get_user,
     slot_start,
@@ -958,3 +961,180 @@ def test_get_my_bookings_rejects_unknown_user(monkeypatch):
     assert exc.value.status_code == 401
     assert exc.value.detail == "User not found"
     session.exec.assert_not_called()
+
+
+def test_find_slot_for_staff_accepts_slots_within_two_hours():
+    start = datetime.now(HUT_TIMEZONE) + timedelta(minutes=45)
+    slot = Slot(id=1, start_time=start, end_time=start, created_by=1)
+    session = MagicMock()
+    session.exec.return_value.all.return_value = [slot]
+
+    assert find_slot_for_staff(session, start.date(), start.time()) is slot
+
+
+def test_find_slot_for_staff_raises_when_slot_is_missing():
+    session = MagicMock()
+    session.exec.return_value.all.return_value = []
+
+    with pytest.raises(HTTPException) as exc:
+        find_slot_for_staff(session, date(2030, 1, 1), time(12, 0))
+
+    assert exc.value.status_code == 400
+    assert exc.value.detail == "Slot not available"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [BookingUpdate(date=date(2030, 1, 2)), BookingUpdate(time=time(12, 0))],
+)
+def test_change_booking_for_staff_requires_date_and_time_together(payload):
+    session = MagicMock()
+    session.get.return_value = Booking(id=20, user_id=3, slot_id=9, party_size=2)
+
+    with pytest.raises(HTTPException) as exc:
+        change_booking_for_staff(session, 20, payload)
+
+    assert exc.value.status_code == 400
+    assert exc.value.detail == "Date and time must be changed together"
+    session.get.assert_called_once_with(Booking, 20)
+    session.exec.assert_not_called()
+
+
+def test_change_booking_for_staff_rejects_missing_booking():
+    session = MagicMock()
+    session.get.return_value = None
+
+    with pytest.raises(HTTPException) as exc:
+        change_booking_for_staff(session, 99, BookingUpdate(party_size=3))
+
+    assert exc.value.status_code == 404
+    assert exc.value.detail == "Booking not found"
+    session.get.assert_called_once_with(Booking, 99)
+
+
+def test_change_booking_for_staff_rejects_booking_without_slot():
+    booking = Booking(id=20, user_id=3, slot_id=9, party_size=2)
+    session = MagicMock()
+    session.get.side_effect = [booking, None]
+
+    with pytest.raises(HTTPException) as exc:
+        change_booking_for_staff(session, 20, BookingUpdate(party_size=3))
+
+    assert exc.value.status_code == 500
+    assert exc.value.detail == "Booking slot not found"
+
+
+def test_change_booking_for_staff_replaces_requirements_and_moves_slot(monkeypatch):
+    booking = Booking(id=20, user_id=3, slot_id=9, party_size=2)
+    old_slot = Slot(id=9, start_time=datetime(2030, 1, 1, 12), end_time=datetime(2030, 1, 1, 13), created_by=1)
+    new_slot = Slot(id=10, start_time=datetime(2030, 1, 2, 12), end_time=datetime(2030, 1, 2, 13), created_by=1)
+    old_requirement = BookingRequirement(
+        id=1, booking_id=20, allergies=False, description="Vegetarian"
+    )
+    duplicate_result = MagicMock()
+    duplicate_result.first.return_value = None
+    requirements_result = MagicMock()
+    requirements_result.all.return_value = [old_requirement]
+    session = MagicMock()
+    session.get.side_effect = [booking, old_slot]
+    session.exec.side_effect = [duplicate_result, requirements_result]
+    monkeypatch.setattr(booking_service, "find_slot_for_staff", lambda *args: new_slot)
+    release_tables = MagicMock()
+    assign_tables = MagicMock(return_value=[MagicMock()])
+    response = {"id": 20, "party_size": 3}
+    monkeypatch.setattr(booking_service, "release_tables", release_tables)
+    monkeypatch.setattr(booking_service, "assign_tables", assign_tables)
+    monkeypatch.setattr(booking_service, "booking_response", lambda *args: response)
+    data = BookingUpdate(
+        date=date(2030, 1, 2),
+        time=time(12, 0),
+        requirements=[BookingRequirementCreate(allergies=True, description="Nuts")],
+    )
+
+    result = change_booking_for_staff(session, 20, data)
+
+    assert result == response
+    assert booking.slot_id == 10
+    assert booking.party_size == 2
+    release_tables.assert_called_once_with(session, booking)
+    assign_tables.assert_called_once_with(session, booking)
+    session.delete.assert_called_once_with(old_requirement)
+    session.add_all.assert_called_once_with(
+        [BookingRequirement(booking_id=20, allergies=True, description="Nuts")]
+    )
+
+
+def test_change_booking_for_staff_keeps_requirements_when_omitted(monkeypatch):
+    booking = Booking(id=20, user_id=3, slot_id=9, party_size=2)
+    slot = Slot(id=9, start_time=datetime(2030, 1, 1, 12), end_time=datetime(2030, 1, 1, 13), created_by=1)
+    session = MagicMock()
+    session.get.side_effect = [booking, slot]
+    monkeypatch.setattr(booking_service, "release_tables", MagicMock())
+    monkeypatch.setattr(booking_service, "assign_tables", MagicMock(return_value=[MagicMock()]))
+    monkeypatch.setattr(booking_service, "booking_response", lambda *args: {"id": 20})
+
+    result = change_booking_for_staff(session, 20, BookingUpdate(party_size=3))
+
+    assert result == {"id": 20}
+    assert booking.party_size == 3
+    session.exec.assert_not_called()
+    session.delete.assert_not_called()
+    session.add_all.assert_not_called()
+
+
+def test_change_booking_for_staff_rejects_duplicate_target_slot(monkeypatch):
+    booking = Booking(id=20, user_id=3, slot_id=9, party_size=2)
+    old_slot = Slot(id=9, start_time=datetime(2030, 1, 1, 12), end_time=datetime(2030, 1, 1, 13), created_by=1)
+    new_slot = Slot(id=10, start_time=datetime(2030, 1, 2, 12), end_time=datetime(2030, 1, 2, 13), created_by=1)
+    duplicate_result = MagicMock()
+    duplicate_result.first.return_value = Booking(id=21, user_id=3, slot_id=10, party_size=2)
+    session = MagicMock()
+    session.get.side_effect = [booking, old_slot]
+    session.exec.return_value = duplicate_result
+    release_tables = MagicMock()
+    monkeypatch.setattr(booking_service, "find_slot_for_staff", lambda *args: new_slot)
+    monkeypatch.setattr(booking_service, "release_tables", release_tables)
+
+    with pytest.raises(HTTPException) as exc:
+        change_booking_for_staff(
+            session,
+            20,
+            BookingUpdate(date=date(2030, 1, 2), time=time(12, 0)),
+        )
+
+    assert exc.value.status_code == 409
+    assert exc.value.detail == "A booking already exists for this slot"
+    release_tables.assert_not_called()
+
+
+def test_change_booking_for_staff_rejects_insufficient_seats(monkeypatch):
+    booking = Booking(id=20, user_id=3, slot_id=9, party_size=2)
+    slot = Slot(id=9, start_time=datetime(2030, 1, 1, 12), end_time=datetime(2030, 1, 1, 13), created_by=1)
+    session = MagicMock()
+    session.get.side_effect = [booking, slot]
+    release_tables = MagicMock()
+    monkeypatch.setattr(booking_service, "release_tables", release_tables)
+    monkeypatch.setattr(booking_service, "assign_tables", lambda *args: None)
+
+    with pytest.raises(HTTPException) as exc:
+        change_booking_for_staff(session, 20, BookingUpdate(party_size=7))
+
+    assert exc.value.status_code == 409
+    assert exc.value.detail == "There are not enough seats for this party"
+    release_tables.assert_called_once_with(session, booking)
+
+
+def test_staff_booking_route_delegates_to_service(monkeypatch):
+    session = MagicMock()
+    data = BookingUpdate(party_size=3)
+    expected = {"id": 20}
+    transaction = MagicMock(return_value=nullcontext())
+    service = MagicMock(return_value=expected)
+    monkeypatch.setattr("app.routers.booking.booking_transaction", transaction)
+    monkeypatch.setattr("app.routers.booking.change_booking_for_staff", service)
+
+    result = update_staff_booking_route(20, data, session, MagicMock())
+
+    assert result == expected
+    transaction.assert_called_once_with(session)
+    service.assert_called_once_with(session, 20, data)
