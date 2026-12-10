@@ -13,6 +13,8 @@ from app.services.email_template import (
     render_cancellation_html,
     render_change_html,
     render_html,
+    render_hiker_returned_html,
+    render_overdue_hike_html,
     render_password_reset_html,
 )
 from app.services.notification import (
@@ -220,3 +222,38 @@ def test_cancellation_html_contains_reference_and_date(confirmation):
     assert "Tuesday, 1 January 2030" in html
     assert "Party requirements" in html
     assert "Vegetarian meal" in html
+
+
+def test_overdue_hike_html_contains_alert_details_and_escapes_user_text():
+    html = render_overdue_hike_html(
+        hiker_name="<Anna>",
+        hike_name="Ridge <Route>",
+        destination_name="Summit & Lake",
+        expected_arrival=datetime(2030, 1, 1, 13, 30, tzinfo=HUT_TIMEZONE),
+        missing_hours=2,
+    )
+
+    assert "Overdue hiker alert" in html
+    assert "Tuesday, 1 January 2030 at 13:30" in html
+    assert "2 hours" in html
+    assert "&lt;Anna&gt;" in html
+    assert "Ridge &lt;Route&gt;" in html
+    assert "Summit &amp; Lake" in html
+    assert "<Anna>" not in html
+
+
+def test_hiker_returned_html_contains_safe_arrival_and_resolution():
+    html = render_hiker_returned_html(
+        hiker_name="Anna Rossi",
+        hike_name="Ridge Route",
+        destination_name="Summit",
+        expected_arrival=datetime(2030, 1, 1, 13, 30, tzinfo=HUT_TIMEZONE),
+        arrived_at=datetime(2030, 1, 1, 16, 5, tzinfo=HUT_TIMEZONE),
+    )
+
+    assert "Anna Rossi has returned safely" in html
+    assert "Expected return" in html
+    assert "Tuesday, 1 January 2030 at 13:30" in html
+    assert "Tuesday, 1 January 2030 at 16:05" in html
+    assert "Situation resolved" in html
+    assert "No further overdue notifications" in html

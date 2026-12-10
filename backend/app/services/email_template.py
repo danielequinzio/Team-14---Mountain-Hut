@@ -11,6 +11,7 @@ from a user (name, requirements) is escaped before it is put into the markup.
 
 from __future__ import annotations
 
+from datetime import datetime
 from html import escape
 from typing import TYPE_CHECKING
 
@@ -469,3 +470,140 @@ Your booking has been cancelled: {date_text}, {time_text}. Reference {reference}
 </body>
 </html>
 """
+
+
+def _render_hike_status_html(
+    *,
+    title: str,
+    preheader: str,
+    eyebrow: str,
+    heading: str,
+    intro: str,
+    rows: str,
+    status_label: str,
+    status_text: str,
+    status_background: str,
+    status_border: str,
+) -> str:
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>{title}</title>
+</head>
+<body style="margin:0;padding:0;background:{PAPER};">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">{preheader}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{PAPER};">
+<tr><td align="center" style="padding:28px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+         style="max-width:600px;background:{CARD};border-radius:16px;overflow:hidden;border:1px solid {LINE};">
+    <tr><td style="background:{DARK};padding:22px 32px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td style="width:34px;height:34px;background:{GOLD};border-radius:9px;text-align:center;
+                   color:{INK};font-size:14px;font-family:{FONT};">&#9650;</td>
+        <td style="padding-left:12px;font-family:{FONT};">
+          <div style="color:#ffffff;font-size:14px;font-weight:700;letter-spacing:0.06em;">{HUT_NAME}</div>
+          <div style="color:#8593a3;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;">Hiker safety</div>
+        </td>
+      </tr></table>
+    </td></tr>
+    <tr><td style="padding:32px 32px 8px;font-family:{FONT};">
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#b47d1c;">
+        {eyebrow}</div>
+      <h1 style="margin:10px 0 0;font-size:26px;line-height:1.2;color:{TEXT};letter-spacing:-0.02em;">
+        {heading}</h1>
+      <p style="margin:14px 0 0;font-size:15px;line-height:1.7;color:{MUTED};">{intro}</p>
+    </td></tr>
+    <tr><td style="padding:12px 32px 20px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+             style="border-top:1px solid {LINE};">{rows}</table>
+    </td></tr>
+    <tr><td style="padding:0 32px 24px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+             style="background:{status_background};border:1px solid {status_border};border-radius:10px;">
+        <tr><td style="padding:14px 16px;font-family:{FONT};">
+          <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:{TEXT};">
+            {status_label}</div>
+          <div style="margin-top:6px;font-size:14px;line-height:1.6;color:{TEXT};">{status_text}</div>
+        </td></tr>
+      </table>
+    </td></tr>
+    <tr><td style="padding:18px 32px;border-top:1px solid {LINE};font-family:{FONT};
+                   font-size:12px;line-height:1.6;color:{MUTED};">
+      This is an automatic safety notification from {HUT_NAME}.
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>
+"""
+
+
+def render_overdue_hike_html(
+    hiker_name: str,
+    hike_name: str,
+    destination_name: str,
+    expected_arrival: datetime,
+    missing_hours: int,
+) -> str:
+    """Render the overdue-hiker alert email for the warden."""
+    safe_hiker = escape(hiker_name.strip(), quote=True)
+    safe_hike = escape(hike_name.strip(), quote=True)
+    safe_destination = escape(destination_name.strip(), quote=True)
+    expected = f"{format_long_date(expected_arrival)} at {expected_arrival:%H:%M}"
+    rows = "".join([
+        _row("Hiker", safe_hiker),
+        _row("Hike", safe_hike),
+        _row("Destination", safe_destination),
+        _row("Expected return", expected),
+        _row("Time overdue", f"{missing_hours} hours", last=True),
+    ])
+    return _render_hike_status_html(
+        title=f"Overdue hiker alert - {safe_hiker}",
+        preheader=f"{safe_hiker} has not checked in after the expected return time.",
+        eyebrow="Overdue hiker alert",
+        heading=f"{safe_hiker} has not checked in",
+        intro="The hiker has not recorded a safe arrival by the expected return time.",
+        rows=rows,
+        status_label="Action required",
+        status_text="Please assess the situation and initiate the appropriate safety procedure.",
+        status_background=WARN_BG,
+        status_border=WARN_LINE,
+    )
+
+
+def render_hiker_returned_html(
+    hiker_name: str,
+    hike_name: str,
+    destination_name: str,
+    expected_arrival: datetime,
+    arrived_at: datetime,
+) -> str:
+    """Render the safe-return email for a hiker who was previously overdue."""
+    safe_hiker = escape(hiker_name.strip(), quote=True)
+    safe_hike = escape(hike_name.strip(), quote=True)
+    safe_destination = escape(destination_name.strip(), quote=True)
+    expected = f"{format_long_date(expected_arrival)} at {expected_arrival:%H:%M}"
+    arrival = f"{format_long_date(arrived_at)} at {arrived_at:%H:%M}"
+    rows = "".join([
+        _row("Hiker", safe_hiker),
+        _row("Hike", safe_hike),
+        _row("Destination", safe_destination),
+        _row("Expected return", expected),
+        _row("Safe arrival", arrival, last=True),
+    ])
+    return _render_hike_status_html(
+        title=f"Hiker returned safely - {safe_hiker}",
+        preheader=f"{safe_hiker} has reported a safe arrival.",
+        eyebrow="Overdue hike resolved",
+        heading=f"{safe_hiker} has returned safely",
+        intro="The hiker has checked in safely. The overdue hike alert is resolved.",
+        rows=rows,
+        status_label="Situation resolved",
+        status_text="No further overdue notifications will be sent for this hike.",
+        status_background="#edf8ef",
+        status_border="#8ac69a",
+    )
