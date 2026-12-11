@@ -74,3 +74,21 @@ class BookingDetails(SQLModel):
     slot_time_end: time
     tables: list[TableSeats]
     requirements: list[BookingRequirementCreate] = Field(default_factory=list)
+
+
+class SlotBookingTable(SQLModel):
+    slot_table_id: int    # the id PATCH /booking/{id}/tables needs to move the party
+    number: int           # table number
+    seats: int
+
+
+
+class SlotBooking(SQLModel):
+    # MH-13: a booking of a slot as the staff sees it
+    id: int
+    hiker_id: int
+    hiker_name: str
+    hiker_surname: str
+    party_size: int
+    tables: list[SlotBookingTable] = Field(default_factory=list)
+    requirements: list[BookingRequirementCreate] = Field(default_factory=list)

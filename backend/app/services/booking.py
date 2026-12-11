@@ -14,7 +14,8 @@ from app.models import (
     Table,
     User,
 )
-from app.models.booking import BookingTableReassignment
+from app.models.booking import BookingTableReassignment, SlotBooking, SlotBookingTable
+from app.models.booking_requirement import BookingRequirementCreate
 from app.services.slot import HUT_TIMEZONE, hut_time as _hut_time, slot_end, slot_start
 
 from itertools import combinations
@@ -433,3 +434,54 @@ def reassign_booking_table_assignments(
     )
     session.flush()
     return booking_response(session, booking)
+
+
+def list_slot_bookings(session: Session, slot_id: int) -> list[SlotBooking]:
+    """Every booking of the slot, with its hiker, tables and requirements (MH-13)."""
+    if session.get(Slot, slot_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Slot not found")
+
+    bookings = session.exec(
+        select(Booking, User)
+        .join(User, User.id == Booking.user_id)
+        .where(Booking.slot_id == slot_id)
+        .order_by(Booking.id)
+    ).all()
+    result: dict[int, SlotBooking] = {
+        booking.id: SlotBooking(
+            id=booking.id,
+            hiker_id=user.id,
+            hiker_name=user.name,
+            hiker_surname=user.surname,
+            party_size=booking.party_size,
+        )
+        for booking, user in bookings
+    }
+
+    # tables and requirements are fetched separately: a booking may have several of each, or none
+    tables = session.exec(
+        select(BookingTable.booking_id, SlotTable.id, Table.number, BookingTable.seats_booked)
+        .join(SlotTable, SlotTable.id == BookingTable.slot_table_id)
+        .join(Table, Table.id == SlotTable.table_id)
+        .where(BookingTable.booking_id.in_(list(result)))
+        .order_by(Table.number)
+    ).all()
+    for booking_id, slot_table_id, number, seats in tables:
+        result[booking_id].tables.append(
+            SlotBookingTable(slot_table_id=slot_table_id, number=number, seats=seats)
+        )
+
+    requirements = session.exec(
+        select(BookingRequirement)
+        .where(BookingRequirement.booking_id.in_(list(result)))
+        .order_by(BookingRequirement.id)
+    ).all()
+    for requirement in requirements:
+        result[requirement.booking_id].requirements.append(
+            BookingRequirementCreate(
+                allergies=requirement.allergies,
+                description=requirement.description,
+            )
+        )
+
+    return list(result.values())

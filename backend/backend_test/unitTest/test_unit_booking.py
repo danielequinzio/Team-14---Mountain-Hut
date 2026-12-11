@@ -28,6 +28,7 @@ from app.routers.booking import (
     create_booking_for_hiker,
     update_booking_for_staff as update_staff_booking_route,
     reassign_booking_tables,
+    get_bookings_for_slot,
 )
 import app.services.booking as booking_service  
 from app.services.booking import (
@@ -44,6 +45,7 @@ from app.services.booking import (
     get_user,
     reassign_booking_table_assignments,
     slot_start,
+    list_slot_bookings,
 )
 
 from app.services.notification import (
@@ -1338,3 +1340,70 @@ def test_reassign_booking_tables_route_delegates_inside_transaction(monkeypatch)
     assert result == expected
     transaction.assert_called_once_with(session)
     service.assert_called_once_with(session, 20, data)
+
+
+def _slot_bookings_session(bookings, tables, requirements):
+    """Session with the slot, whose three exec() calls return bookings, tables and requirements."""
+    session = MagicMock()
+    session.get.return_value = SimpleNamespace(id=9)
+    session.exec.side_effect = [
+        SimpleNamespace(all=lambda: bookings),
+        SimpleNamespace(all=lambda: tables),
+        SimpleNamespace(all=lambda: requirements),
+    ]
+    return session
+
+
+
+def test_list_slot_bookings_rejects_unknown_slot():
+    session = MagicMock()
+    session.get.return_value = None
+
+
+    with pytest.raises(HTTPException) as exc:
+        list_slot_bookings(session, 99)
+
+
+    assert exc.value.status_code == 404
+    assert exc.value.detail == "Slot not found"
+    session.get.assert_called_once_with(Slot, 99)
+    session.exec.assert_not_called()
+
+
+
+def test_list_slot_bookings_groups_tables_and_requirements_by_booking():
+    anna = User(id=3, username="anna.rossi", name="Anna", surname="Rossi")
+    paolo = User(id=4, username="paolo.bianchi", name="Paolo", surname="Bianchi")
+    bookings = [
+        (Booking(id=11, user_id=3, slot_id=9, party_size=10), anna),
+        (Booking(id=12, user_id=4, slot_id=9, party_size=2), paolo),    # no tables yet
+    ]
+    tables = [(11, 101, 5, 8), (11, 102, 7, 2)]     # party of 10 split over two tables
+    requirements = [BookingRequirement(id=1, booking_id=12, allergies=True, description="Nuts")]
+    session = _slot_bookings_session(bookings, tables, requirements)
+
+
+    result = {booking.id: booking for booking in list_slot_bookings(session, 9)}
+
+
+    assert (result[11].hiker_id, result[11].hiker_name, result[11].hiker_surname) == (3, "Anna", "Rossi")
+    assert result[11].party_size == 10
+    assert [(t.slot_table_id, t.number, t.seats) for t in result[11].tables] == [(101, 5, 8), (102, 7, 2)]
+    assert result[11].requirements == []
+    assert result[12].tables == []
+    assert [(r.allergies, r.description) for r in result[12].requirements] == [(True, "Nuts")]
+
+
+
+def test_bookings_for_slot_route_delegates_to_service(monkeypatch):
+    session = MagicMock()
+    expected = [MagicMock()]
+    service = MagicMock(return_value=expected)
+    monkeypatch.setattr("app.routers.booking.list_slot_bookings", service)
+
+
+    result = get_bookings_for_slot(9, session, MagicMock())
+
+
+    assert result == expected
+    service.assert_called_once_with(session, 9)

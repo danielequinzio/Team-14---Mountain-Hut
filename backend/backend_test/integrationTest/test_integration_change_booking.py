@@ -38,6 +38,9 @@ TOO_LATE = "Booking changes must be made at least 48 hours before the slot"
 
 # ---------- Helpers ----------
 
+def bookings_of_slot(client, slot_id: int):
+    return client.get(f"{URL}/slot/{slot_id}")
+
 def far_day() -> date:
     """5 days from now: over the 48 hours, so changes are allowed."""
     return datetime.now(HUT_TZ).date() + timedelta(days=5)
@@ -639,3 +642,54 @@ def test_table_reassignment_rolls_back_when_capacity_would_be_exceeded(
     assert stored_booking(session, booking_id).party_size == 2
     assert booking_table_assignments(session, booking_id) == {1: 2}
     assert occupied_seats(session, slot) == {1: 2, 2: 3, 3: 0}
+
+
+# ---------- Tests: bookings of a slot (staff) ----------
+
+def test_staff_sees_the_bookings_of_a_slot(as_hiker, hiker, employee, session, lunch, dinner):
+    big = book(as_hiker, 8, requirements=[{"allergies": True, "description": "Nuts"}])   # tables 1 and 3
+    book(as_hiker, 2, start=DINNER)     # another slot: not listed
+    paolo = add_user(session, "paolo.bianchi", Roles.HIKER)
+    login(as_hiker, paolo)
+    small = book(as_hiker, 3)     # table 2
+    table_ids = slot_table_ids(session, lunch)
+    login(as_hiker, employee)
+
+    response = bookings_of_slot(as_hiker, lunch)
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {"id": big, "hiker_id": hiker.id, "hiker_name": "Anna", "hiker_surname": "Rossi",
+         "party_size": 8,
+         "tables": [{"slot_table_id": table_ids[1], "number": 1, "seats": 2},
+                    {"slot_table_id": table_ids[3], "number": 3, "seats": 6}],
+         "requirements": [{"allergies": True, "description": "Nuts"}]},
+        {"id": small, "hiker_id": paolo.id, "hiker_name": "Paolo", "hiker_surname": "Bianchi",
+         "party_size": 3,
+         "tables": [{"slot_table_id": table_ids[2], "number": 2, "seats": 3}],
+         "requirements": []},
+    ]
+
+
+def test_slot_without_bookings_returns_empty_list(client, employee, lunch):
+    login(client, employee)
+
+    response = bookings_of_slot(client, lunch)
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_bookings_of_unknown_slot_are_not_found(client, employee):
+    login(client, employee)
+
+    response = bookings_of_slot(client, 999)
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Slot not found"}
+
+
+def test_bookings_of_a_slot_reject_hiker(as_hiker, lunch):
+    response = bookings_of_slot(as_hiker, lunch)
+
+    assert response.status_code == 403

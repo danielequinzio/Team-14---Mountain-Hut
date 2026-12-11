@@ -28,6 +28,7 @@ from app.services.booking import (
     get_user,
     reassign_booking_table_assignments,
     release_tables,
+    list_slot_bookings,
 )
 
 from app.services.user import EmployeeOrWarden
@@ -37,7 +38,7 @@ from app.services.notification import (
     send_booking_confirmation,
     send_booking_cancellation,
 )
-from app.models.booking import BookingDetails, BookingTable, BookingTableReassignment
+from app.models.booking import BookingDetails, BookingTable, BookingTableReassignment, SlotBooking
 from app.models.booking_requirement import BookingRequirementCreate
 
 router = APIRouter(prefix="/booking", tags=["booking"])
@@ -127,6 +128,15 @@ def create_booking_for_hiker(
 #         select(Booking).where(Booking.user_id == db_user.id).order_by(Booking.slot_id)
 #     ).all()
 #     return [booking_response(session, booking) for booking in bookings]
+
+@router.get("/slot/{slot_id}", response_model=list[SlotBooking])
+def get_bookings_for_slot(
+     slot_id: int,
+     session: SessionDep,
+     _user: EmployeeOrWarden,
+):
+     """MH-13: the staff sees the bookings of a slot, to rearrange them."""
+     return list_slot_bookings(session, slot_id)
 
 @router.get("")
 def get_my_bookings(
