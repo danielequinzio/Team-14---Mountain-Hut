@@ -1,0 +1,788 @@
+{
+	"info": {
+		"name": "Mountain Hut - E2E party members",
+		"description": "End-to-end scenario for the party members of a hike (MH-23): POST /hike, POST /hike/popular/copy and PUT /hike/{id}/party, checked each time with GET /hike/mine, run against the real running server.\n\nThe hiker Anna and the popular hikes come from the seed, so start the server on a seeded db. For example, from the backend folder:\n\n    DATABASE_URL=sqlite:////tmp/mh_e2e.db SEED_DATA=true fastapi dev app/main.py\n\nThen run the collection in order with the Collection Runner or:\n\n    newman run MH_E2E_party_members.postman_collection.json\n\nThe run registers a hike without party members, a hike with one member, then adds a second member to it (PUT replaces the whole party, so both members are sent), and follows a popular hike with a party of 4. The party can only be changed before the hike starts: the seed has no past hike and the api refuses a hike in the past, so the run registers a hike that starts 2 seconds from now, waits for it to start and expects 409. The whole run takes about 3 seconds.\n\nEvery run uses its own times and names, so it can be repeated on the same db (wait about 6 seconds between two runs, or the started hikes would overlap).\nChange `baseUrl` in the collection variables if the server is not on localhost:8000.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "01 - A hike without party members",
+			"item": [
+				{
+					"name": "1. Anna (a hiker) logs in",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// Every run uses its own times and names, so the collection can be repeated on the same db.",
+									"// A random day 2 to 28 days from now; on that day three hikes of 3 hours, 4 hours apart,",
+									"// so they don't overlap each other (a hiker can't have two overlapping hikes).",
+									"const now = Date.now();",
+									"const hour = 60 * 60 * 1000;",
+									"const day = 24 * hour;",
+									"const base = now + 2 * day + Math.floor(Math.random() * 26 * day);",
+									"const iso = (ms) => new Date(ms).toISOString();",
+									"pm.collectionVariables.set(\"stamp\", String(now));",
+									"[1, 2, 3].forEach((n) => {",
+									"    const start = base + (n - 1) * 4 * hour;",
+									"    pm.collectionVariables.set(\"start\" + n + \"Iso\", iso(start));",
+									"    pm.collectionVariables.set(\"end\" + n + \"Iso\", iso(start + 3 * hour));",
+									"});"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"anna.rossi@mail.example\",\n  \"password\": \"hiker\"\n}"
+						}
+					}
+				},
+				{
+					"name": "2. Anna registers a hike without party members",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 201\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"const hike = pm.response.json();",
+									"",
+									"pm.test(\"The hike has no party\", () => {",
+									"    pm.expect(hike.id).to.be.a(\"number\");",
+									"    pm.expect(hike.party_members).to.eql([]);",
+									"    pm.expect(hike.party_size).to.eql(null);",
+									"});",
+									"",
+									"set(\"hikeNoPartyId\", hike.id);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/hike",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"E2E no party {{stamp}}\",\n  \"destination_name\": \"Sportinia\",\n  \"start_time\": \"{{start1Iso}}\",\n  \"expected_arrival\": \"{{end1Iso}}\"\n}"
+						}
+					}
+				},
+				{
+					"name": "3. The hike is really saved, with no party members",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const hikes = pm.response.json();",
+									"const hike = hikes.find((h) => h.id === Number(v(\"hikeNoPartyId\")));",
+									"",
+									"pm.test(\"The hike is in the hikes of Anna\", () => {",
+									"    pm.expect(hike, \"hike without party\").to.be.an(\"object\");",
+									"    pm.expect(hike.name).to.eql(\"E2E no party \" + v(\"stamp\"));",
+									"});",
+									"",
+									"pm.test(\"The hike has no party members\", () => {",
+									"    pm.expect(hike.party_members).to.eql([]);",
+									"    pm.expect(hike.party_size).to.eql(null);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/mine",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"mine"
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "02 - A new hike with one party member",
+			"item": [
+				{
+					"name": "1. Anna registers a hike with one party member",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 201\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"const sameMembers = (actual, expected) => {",
+									"    pm.expect(actual.map(({ name, surname, phone_number }) => ({ name, surname, phone_number })))",
+									"        .to.eql(expected);",
+									"    actual.forEach((m) => pm.expect(m.id).to.be.a(\"number\"));",
+									"};",
+									"",
+									"const hike = pm.response.json();",
+									"",
+									"pm.test(\"The hike has the party member Anna sent\", () => {",
+									"    sameMembers(hike.party_members, [{\"name\": \"Marco\", \"surname\": \"Verdi\", \"phone_number\": \"+39 333 111 2222\"}]);",
+									"});",
+									"",
+									"set(\"hikePartyId\", hike.id);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/hike",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"E2E party {{stamp}}\",\n  \"destination_name\": \"Lago Nero\",\n  \"start_time\": \"{{start2Iso}}\",\n  \"expected_arrival\": \"{{end2Iso}}\",\n  \"party_members\": [\n    {\n      \"name\": \"Marco\",\n      \"surname\": \"Verdi\",\n      \"phone_number\": \"+39 333 111 2222\"\n    }\n  ]\n}"
+						}
+					}
+				},
+				{
+					"name": "2. The hike is really saved, with its party member",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const hikes = pm.response.json();",
+									"const sameMembers = (actual, expected) => {",
+									"    pm.expect(actual.map(({ name, surname, phone_number }) => ({ name, surname, phone_number })))",
+									"        .to.eql(expected);",
+									"    actual.forEach((m) => pm.expect(m.id).to.be.a(\"number\"));",
+									"};",
+									"",
+									"const hike = hikes.find((h) => h.id === Number(v(\"hikePartyId\")));",
+									"",
+									"pm.test(\"The hike is in the hikes of Anna\", () => {",
+									"    pm.expect(hike, \"hike with party\").to.be.an(\"object\");",
+									"});",
+									"",
+									"pm.test(\"The hike has exactly one party member\", () => {",
+									"    sameMembers(hike.party_members, [{\"name\": \"Marco\", \"surname\": \"Verdi\", \"phone_number\": \"+39 333 111 2222\"}]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/mine",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"mine"
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "03 - A second party member is added to that hike",
+			"item": [
+				{
+					"name": "1. Anna adds a party member (the new party replaces the old one)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const sameMembers = (actual, expected) => {",
+									"    pm.expect(actual.map(({ name, surname, phone_number }) => ({ name, surname, phone_number })))",
+									"        .to.eql(expected);",
+									"    actual.forEach((m) => pm.expect(m.id).to.be.a(\"number\"));",
+									"};",
+									"",
+									"const hike = pm.response.json();",
+									"",
+									"pm.test(\"The hike now has two party members\", () => {",
+									"    sameMembers(hike.party_members, [{\"name\": \"Marco\", \"surname\": \"Verdi\", \"phone_number\": \"+39 333 111 2222\"}, {\"name\": \"Sara\", \"surname\": \"Neri\", \"phone_number\": \"+39 333 333 4444\"}]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/hike/{{hikePartyId}}/party",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"{{hikePartyId}}",
+								"party"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"party_members\": [\n    {\n      \"name\": \"Marco\",\n      \"surname\": \"Verdi\",\n      \"phone_number\": \"+39 333 111 2222\"\n    },\n    {\n      \"name\": \"Sara\",\n      \"surname\": \"Neri\",\n      \"phone_number\": \"+39 333 333 4444\"\n    }\n  ]\n}"
+						}
+					}
+				},
+				{
+					"name": "2. The hike really has two party members",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const hikes = pm.response.json();",
+									"const sameMembers = (actual, expected) => {",
+									"    pm.expect(actual.map(({ name, surname, phone_number }) => ({ name, surname, phone_number })))",
+									"        .to.eql(expected);",
+									"    actual.forEach((m) => pm.expect(m.id).to.be.a(\"number\"));",
+									"};",
+									"",
+									"const hike = hikes.find((h) => h.id === Number(v(\"hikePartyId\")));",
+									"",
+									"pm.test(\"The hike is in the hikes of Anna\", () => {",
+									"    pm.expect(hike, \"hike with party\").to.be.an(\"object\");",
+									"});",
+									"",
+									"pm.test(\"The first member is still there and the second one was added\", () => {",
+									"    pm.expect(hike.party_members).to.have.lengthOf(2);",
+									"    sameMembers(hike.party_members, [{\"name\": \"Marco\", \"surname\": \"Verdi\", \"phone_number\": \"+39 333 111 2222\"}, {\"name\": \"Sara\", \"surname\": \"Neri\", \"phone_number\": \"+39 333 333 4444\"}]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/mine",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"mine"
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "04 - A copy of a popular hike with 4 party members",
+			"item": [
+				{
+					"name": "1. Anna looks at the popular hikes",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const popular = pm.response.json();",
+									"",
+									"pm.test(\"There are popular hikes (from the seed)\", () => {",
+									"    pm.expect(popular).to.be.an(\"array\").that.is.not.empty;",
+									"});",
+									"",
+									"set(\"popularId\", popular[0].id);",
+									"set(\"popularName\", popular[0].name);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/popular",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"popular"
+							]
+						}
+					}
+				},
+				{
+					"name": "2. Anna follows a popular hike with a party of 4",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 201\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"const sameMembers = (actual, expected) => {",
+									"    pm.expect(actual.map(({ name, surname, phone_number }) => ({ name, surname, phone_number })))",
+									"        .to.eql(expected);",
+									"    actual.forEach((m) => pm.expect(m.id).to.be.a(\"number\"));",
+									"};",
+									"",
+									"const hike = pm.response.json();",
+									"",
+									"pm.test(\"The copy is a hike of Anna with the route of the popular hike\", () => {",
+									"    pm.expect(hike.id).to.not.eql(Number(v(\"popularId\")));",
+									"    pm.expect(hike.name).to.eql(v(\"popularName\"));",
+									"    pm.expect(hike.suggested).to.eql(false);",
+									"});",
+									"",
+									"pm.test(\"The copy has a party of 4 with the 4 members Anna sent\", () => {",
+									"    pm.expect(hike.party_size).to.eql(4);",
+									"    sameMembers(hike.party_members, [{\"name\": \"Luca\", \"surname\": \"Gallo\", \"phone_number\": \"+39 333 555 0001\"}, {\"name\": \"Elisa\", \"surname\": \"Conti\", \"phone_number\": \"+39 333 555 0002\"}, {\"name\": \"Davide\", \"surname\": \"Ricci\", \"phone_number\": null}, {\"name\": \"Chiara\", \"surname\": \"Moretti\", \"phone_number\": \"+39 333 555 0004\"}]);",
+									"});",
+									"",
+									"set(\"hikeCopyId\", hike.id);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/hike/popular/copy",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"popular",
+								"copy"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"hike_id\": {{popularId}},\n  \"start_time\": \"{{start3Iso}}\",\n  \"expected_arrival\": \"{{end3Iso}}\",\n  \"party_size\": 4,\n  \"party_members\": [\n    {\n      \"name\": \"Luca\",\n      \"surname\": \"Gallo\",\n      \"phone_number\": \"+39 333 555 0001\"\n    },\n    {\n      \"name\": \"Elisa\",\n      \"surname\": \"Conti\",\n      \"phone_number\": \"+39 333 555 0002\"\n    },\n    {\n      \"name\": \"Davide\",\n      \"surname\": \"Ricci\",\n      \"phone_number\": null\n    },\n    {\n      \"name\": \"Chiara\",\n      \"surname\": \"Moretti\",\n      \"phone_number\": \"+39 333 555 0004\"\n    }\n  ]\n}"
+						}
+					}
+				},
+				{
+					"name": "3. The copy is really saved, with its 4 party members",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const hikes = pm.response.json();",
+									"const sameMembers = (actual, expected) => {",
+									"    pm.expect(actual.map(({ name, surname, phone_number }) => ({ name, surname, phone_number })))",
+									"        .to.eql(expected);",
+									"    actual.forEach((m) => pm.expect(m.id).to.be.a(\"number\"));",
+									"};",
+									"",
+									"const hike = hikes.find((h) => h.id === Number(v(\"hikeCopyId\")));",
+									"",
+									"pm.test(\"The copy is in the hikes of Anna\", () => {",
+									"    pm.expect(hike, \"copy of the popular hike\").to.be.an(\"object\");",
+									"    pm.expect(hike.name).to.eql(v(\"popularName\"));",
+									"});",
+									"",
+									"pm.test(\"The copy has a party of 4 with its 4 members\", () => {",
+									"    pm.expect(hike.party_size).to.eql(4);",
+									"    pm.expect(hike.party_members).to.have.lengthOf(4);",
+									"    sameMembers(hike.party_members, [{\"name\": \"Luca\", \"surname\": \"Gallo\", \"phone_number\": \"+39 333 555 0001\"}, {\"name\": \"Elisa\", \"surname\": \"Conti\", \"phone_number\": \"+39 333 555 0002\"}, {\"name\": \"Davide\", \"surname\": \"Ricci\", \"phone_number\": null}, {\"name\": \"Chiara\", \"surname\": \"Moretti\", \"phone_number\": \"+39 333 555 0004\"}]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/mine",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"mine"
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "05 - The party of a hike that has already started can't be changed",
+			"item": [
+				{
+					"name": "1. Anna registers a hike that starts in 2 seconds",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// The seed has no past hike and the api refuses a hike in the past: this hike starts",
+									"// 2 seconds from now, and the next request waits for it to start.",
+									"const now = Date.now();",
+									"const iso = (ms) => new Date(ms).toISOString();",
+									"pm.collectionVariables.set(\"pastStartMs\", now + 2000);",
+									"pm.collectionVariables.set(\"pastStartIso\", iso(now + 2000));",
+									"pm.collectionVariables.set(\"pastEndIso\", iso(now + 6000));"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 201\", () => {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"const hike = pm.response.json();",
+									"",
+									"pm.test(\"The hike is registered with no party\", () => {",
+									"    pm.expect(hike.id).to.be.a(\"number\");",
+									"    pm.expect(hike.party_members).to.eql([]);",
+									"});",
+									"",
+									"set(\"hikePastId\", hike.id);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/hike",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"E2E started {{stamp}}\",\n  \"destination_name\": \"Clotes\",\n  \"start_time\": \"{{pastStartIso}}\",\n  \"expected_arrival\": \"{{pastEndIso}}\"\n}"
+						}
+					}
+				},
+				{
+					"name": "2. Once the hike has started, adding a party member is refused",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// wait until the hike has started",
+									"const waitMs = Number(pm.collectionVariables.get(\"pastStartMs\")) + 1000 - Date.now();",
+									"if (waitMs > 0) {",
+									"    setTimeout(() => {}, waitMs);",
+									"}"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 409\", () => {",
+									"    pm.response.to.have.status(409);",
+									"});",
+									""
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/hike/{{hikePastId}}/party",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"{{hikePastId}}",
+								"party"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"party_members\": [\n    {\n      \"name\": \"Marco\",\n      \"surname\": \"Verdi\",\n      \"phone_number\": \"+39 333 111 2222\"\n    }\n  ]\n}"
+						}
+					}
+				},
+				{
+					"name": "3. The started hike still has no party members",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"const hikes = pm.response.json();",
+									"const hike = hikes.find((h) => h.id === Number(v(\"hikePastId\")));",
+									"",
+									"pm.test(\"The started hike is in the hikes of Anna\", () => {",
+									"    pm.expect(hike, \"started hike\").to.be.an(\"object\");",
+									"});",
+									"",
+									"pm.test(\"Nothing was changed\", () => {",
+									"    pm.expect(hike.party_members).to.eql([]);",
+									"    pm.expect(hike.party_size).to.eql(null);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/mine",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"mine"
+							]
+						}
+					}
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8000"
+		},
+		{
+			"key": "stamp",
+			"value": ""
+		},
+		{
+			"key": "start1Iso",
+			"value": ""
+		},
+		{
+			"key": "end1Iso",
+			"value": ""
+		},
+		{
+			"key": "start2Iso",
+			"value": ""
+		},
+		{
+			"key": "end2Iso",
+			"value": ""
+		},
+		{
+			"key": "start3Iso",
+			"value": ""
+		},
+		{
+			"key": "end3Iso",
+			"value": ""
+		},
+		{
+			"key": "hikeNoPartyId",
+			"value": ""
+		},
+		{
+			"key": "hikePartyId",
+			"value": ""
+		},
+		{
+			"key": "popularId",
+			"value": ""
+		},
+		{
+			"key": "popularName",
+			"value": ""
+		},
+		{
+			"key": "hikeCopyId",
+			"value": ""
+		},
+		{
+			"key": "pastStartMs",
+			"value": ""
+		},
+		{
+			"key": "pastStartIso",
+			"value": ""
+		},
+		{
+			"key": "pastEndIso",
+			"value": ""
+		},
+		{
+			"key": "hikePastId",
+			"value": ""
+		}
+	]
+}

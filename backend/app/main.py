@@ -32,8 +32,10 @@ async def lifespan(app: FastAPI):
     drop_unused_salt_column()
     drop_username_unique_constraint()
     migrate_hike_table()
+    migrate_party_member_table()
     SQLModel.metadata.create_all(engine)  # creates db + table on startup
     add_hike_description()
+    add_hike_party_size()  # after migrate_hike_table: its rebuild has no party_size
     add_slot_table_occupied_seats()
     add_slot_menu_id()
     add_user_profile_columns()
@@ -431,6 +433,53 @@ def add_slot_menu_id(): # pragma: no cover
         return
     with engine.begin() as connection:
         connection.exec_driver_sql('ALTER TABLE "slot" ADD COLUMN menu_id INTEGER REFERENCES menu (id)')
+
+
+def add_hike_party_size(): # pragma: no cover
+    # create_all does not add columns to an existing table: add hike.party_size to older dbs.
+    # sqlite accepts a named CHECK on ADD COLUMN; existing rows get NULL, which passes it
+    inspector = inspect(engine)
+    if not inspector.has_table("hike"):
+        return
+    if "party_size" in {column["name"] for column in inspector.get_columns("hike")}:
+        return
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "ALTER TABLE hike ADD COLUMN party_size INTEGER "
+            "CONSTRAINT ck_hike_party_size_positive CHECK (party_size > 0)"
+        )
+
+
+def migrate_party_member_table(): # pragma: no cover
+    # older dbs have party_member.emergency_contact NOT NULL instead of phone_number; sqlite can't
+    # alter a column, so the table is rebuilt keeping the members. An emergency contact is not the
+    # member's own phone, so phone_number starts empty
+    inspector = inspect(engine)
+    if not inspector.has_table("party_member"):
+        return
+    if "phone_number" in {column["name"] for column in inspector.get_columns("party_member")}:
+        return
+
+    with engine.begin() as connection:
+        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        connection.exec_driver_sql(
+            """
+            CREATE TABLE party_member_new (
+                id INTEGER NOT NULL PRIMARY KEY,
+                hike_id INTEGER NOT NULL REFERENCES hike (id),
+                name VARCHAR NOT NULL,
+                surname VARCHAR NOT NULL,
+                phone_number VARCHAR
+            )
+            """
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO party_member_new (id, hike_id, name, surname) "
+            "SELECT id, hike_id, name, surname FROM party_member"
+        )
+        connection.exec_driver_sql("DROP TABLE party_member")
+        connection.exec_driver_sql("ALTER TABLE party_member_new RENAME TO party_member")
+        connection.exec_driver_sql("PRAGMA foreign_keys=ON")
 
 
 def seed_points(session: Session): # pragma: no cover
