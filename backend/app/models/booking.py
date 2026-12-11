@@ -57,6 +57,15 @@ class BookingTable(SQLModel, table=True):
     seats_booked: int
 
 
+class BookingTableAssignment(SQLModel):
+    slot_table_id: int = Field(gt=0)
+    seats_booked: int = Field(gt=0)
+
+
+class BookingTableReassignment(SQLModel):
+    assignments: list[BookingTableAssignment] = Field(min_length=1)
+
+
 class BookingDetails(SQLModel):
     id: int
     party_size: int

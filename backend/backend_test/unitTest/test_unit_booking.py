@@ -27,6 +27,7 @@ from app.routers.booking import (
     update_booking,
     create_booking_for_hiker,
     update_booking_for_staff as update_staff_booking_route,
+    reassign_booking_tables,
 )
 import app.services.booking as booking_service  
 from app.services.booking import (
@@ -37,10 +38,11 @@ from app.services.booking import (
     booking_response,
     check_availability,
     change_booking_for_staff,
-    find_slot,
     find_slot_for_staff,
+    find_slot,
     get_free_seats,
     get_user,
+    reassign_booking_table_assignments,
     slot_start,
 )
 
@@ -50,6 +52,7 @@ from app.services.notification import (
     send_booking_confirmation,
 )
 from app.models.booking_requirement import BookingRequirementCreate
+from app.models.booking import BookingTableAssignment, BookingTableReassignment
 
 HUT_TIMEZONE = ZoneInfo("Europe/Rome")
 
@@ -1026,8 +1029,8 @@ def test_change_booking_for_staff_rejects_booking_without_slot():
 
 def test_change_booking_for_staff_replaces_requirements_and_moves_slot(monkeypatch):
     booking = Booking(id=20, user_id=3, slot_id=9, party_size=2)
-    old_slot = Slot(id=9, start_time=datetime(2030, 1, 1, 12), end_time=datetime(2030, 1, 1, 13), created_by=1)
-    new_slot = Slot(id=10, start_time=datetime(2030, 1, 2, 12), end_time=datetime(2030, 1, 2, 13), created_by=1)
+    old_slot = SimpleNamespace(id=9)
+    new_slot = SimpleNamespace(id=10)
     old_requirement = BookingRequirement(
         id=1, booking_id=20, allergies=False, description="Vegetarian"
     )
@@ -1066,12 +1069,16 @@ def test_change_booking_for_staff_replaces_requirements_and_moves_slot(monkeypat
 
 def test_change_booking_for_staff_keeps_requirements_when_omitted(monkeypatch):
     booking = Booking(id=20, user_id=3, slot_id=9, party_size=2)
-    slot = Slot(id=9, start_time=datetime(2030, 1, 1, 12), end_time=datetime(2030, 1, 1, 13), created_by=1)
+    slot = SimpleNamespace(id=9)
     session = MagicMock()
     session.get.side_effect = [booking, slot]
     monkeypatch.setattr(booking_service, "release_tables", MagicMock())
-    monkeypatch.setattr(booking_service, "assign_tables", MagicMock(return_value=[MagicMock()]))
-    monkeypatch.setattr(booking_service, "booking_response", lambda *args: {"id": 20})
+    monkeypatch.setattr(
+        booking_service, "assign_tables", MagicMock(return_value=[MagicMock()])
+    )
+    monkeypatch.setattr(
+        booking_service, "booking_response", lambda *args: {"id": 20}
+    )
 
     result = change_booking_for_staff(session, 20, BookingUpdate(party_size=3))
 
@@ -1084,10 +1091,12 @@ def test_change_booking_for_staff_keeps_requirements_when_omitted(monkeypatch):
 
 def test_change_booking_for_staff_rejects_duplicate_target_slot(monkeypatch):
     booking = Booking(id=20, user_id=3, slot_id=9, party_size=2)
-    old_slot = Slot(id=9, start_time=datetime(2030, 1, 1, 12), end_time=datetime(2030, 1, 1, 13), created_by=1)
-    new_slot = Slot(id=10, start_time=datetime(2030, 1, 2, 12), end_time=datetime(2030, 1, 2, 13), created_by=1)
+    old_slot = SimpleNamespace(id=9)
+    new_slot = SimpleNamespace(id=10)
     duplicate_result = MagicMock()
-    duplicate_result.first.return_value = Booking(id=21, user_id=3, slot_id=10, party_size=2)
+    duplicate_result.first.return_value = Booking(
+        id=21, user_id=3, slot_id=10, party_size=2
+    )
     session = MagicMock()
     session.get.side_effect = [booking, old_slot]
     session.exec.return_value = duplicate_result
@@ -1109,7 +1118,7 @@ def test_change_booking_for_staff_rejects_duplicate_target_slot(monkeypatch):
 
 def test_change_booking_for_staff_rejects_insufficient_seats(monkeypatch):
     booking = Booking(id=20, user_id=3, slot_id=9, party_size=2)
-    slot = Slot(id=9, start_time=datetime(2030, 1, 1, 12), end_time=datetime(2030, 1, 1, 13), created_by=1)
+    slot = SimpleNamespace(id=9)
     session = MagicMock()
     session.get.side_effect = [booking, slot]
     release_tables = MagicMock()
@@ -1134,6 +1143,197 @@ def test_staff_booking_route_delegates_to_service(monkeypatch):
     monkeypatch.setattr("app.routers.booking.change_booking_for_staff", service)
 
     result = update_staff_booking_route(20, data, session, MagicMock())
+
+    assert result == expected
+    transaction.assert_called_once_with(session)
+    service.assert_called_once_with(session, 20, data)
+
+
+def _reassignment_session(booking, existing=(), slot_tables=()):
+    session = MagicMock()
+    session.get.return_value = booking
+    session.exec.side_effect = [
+        SimpleNamespace(all=lambda: list(existing)),
+        SimpleNamespace(all=lambda: list(slot_tables)),
+    ]
+    return session
+
+
+def test_reassign_booking_tables_updates_rows_and_occupancy(monkeypatch):
+    booking = Booking(id=20, user_id=3, slot_id=9, party_size=4)
+    original = BookingTable(
+        id=1, booking_id=20, slot_table_id=101, seats_booked=4
+    )
+    old_table = SlotTable(
+        id=101, slot_id=9, table_id=1, occupied_seats=4
+    )
+    target_table = SlotTable(
+        id=102, slot_id=9, table_id=2, occupied_seats=1
+    )
+    session = _reassignment_session(
+        booking,
+        existing=[original],
+        slot_tables=[(old_table, 4), (target_table, 4)],
+    )
+    response = {"id": 20, "party_size": 4}
+    booking_response = MagicMock(return_value=response)
+    monkeypatch.setattr(booking_service, "booking_response", booking_response)
+    data = BookingTableReassignment(
+        assignments=[
+            BookingTableAssignment(slot_table_id=101, seats_booked=2),
+            BookingTableAssignment(slot_table_id=102, seats_booked=2),
+        ]
+    )
+
+    result = reassign_booking_table_assignments(session, 20, data)
+
+    assert result == response
+    assert old_table.occupied_seats == 2
+    assert target_table.occupied_seats == 3
+    session.delete.assert_called_once_with(original)
+    [new_assignment, second_assignment] = session.add_all.call_args.args[0]
+    assert {
+        row.slot_table_id: row.seats_booked
+        for row in (new_assignment, second_assignment)
+    } == {101: 2, 102: 2}
+    assert all(row.booking_id == booking.id for row in (new_assignment, second_assignment))
+    booking_response.assert_called_once_with(session, booking)
+
+
+def test_reassign_booking_tables_rejects_missing_booking():
+    session = _reassignment_session(None)
+    data = BookingTableReassignment(
+        assignments=[BookingTableAssignment(slot_table_id=101, seats_booked=2)]
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        reassign_booking_table_assignments(session, 20, data)
+
+    assert exc.value.status_code == 404
+    assert exc.value.detail == "Booking not found"
+    session.exec.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("assignments", "detail"),
+    [
+        (
+            [
+                BookingTableAssignment(slot_table_id=101, seats_booked=1),
+                BookingTableAssignment(slot_table_id=101, seats_booked=1),
+            ],
+            "A slot table cannot be assigned more than once",
+        ),
+        (
+            [BookingTableAssignment(slot_table_id=101, seats_booked=1)],
+            "Assigned seats must match the booking party size",
+        ),
+    ],
+)
+def test_reassign_booking_tables_rejects_invalid_assignment_totals(assignments, detail):
+    booking = Booking(id=20, user_id=3, slot_id=9, party_size=2)
+    session = _reassignment_session(booking)
+
+    with pytest.raises(HTTPException) as exc:
+        reassign_booking_table_assignments(
+            session,
+            20,
+            BookingTableReassignment(assignments=assignments),
+        )
+
+    assert exc.value.status_code == 400
+    assert exc.value.detail == detail
+    session.exec.assert_not_called()
+    session.delete.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("slot_table_rows", "status_code", "detail"),
+    [
+        ([], 400, "One or more tables are not assigned to the booking slot"),
+        (
+            [(SlotTable(id=101, slot_id=10, table_id=1, occupied_seats=0), 4)],
+            400,
+            "All tables must belong to the booking slot",
+        ),
+    ],
+)
+def test_reassign_booking_tables_rejects_table_outside_booking_slot(
+    slot_table_rows, status_code, detail
+):
+    booking = Booking(id=20, user_id=3, slot_id=9, party_size=2)
+    session = _reassignment_session(booking, slot_tables=slot_table_rows)
+    data = BookingTableReassignment(
+        assignments=[BookingTableAssignment(slot_table_id=101, seats_booked=2)]
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        reassign_booking_table_assignments(session, 20, data)
+
+    assert exc.value.status_code == status_code
+    assert exc.value.detail == detail
+    session.delete.assert_not_called()
+    session.add_all.assert_not_called()
+
+
+def test_reassign_booking_tables_rejects_insufficient_table_capacity():
+    booking = Booking(id=20, user_id=3, slot_id=9, party_size=2)
+    slot_table = SlotTable(id=101, slot_id=9, table_id=1, occupied_seats=2)
+    session = _reassignment_session(booking, slot_tables=[(slot_table, 3)])
+    data = BookingTableReassignment(
+        assignments=[BookingTableAssignment(slot_table_id=101, seats_booked=2)]
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        reassign_booking_table_assignments(session, 20, data)
+
+    assert exc.value.status_code == 409
+    assert exc.value.detail == "There are not enough seats at one or more tables"
+    assert slot_table.occupied_seats == 2
+    session.delete.assert_not_called()
+    session.add_all.assert_not_called()
+
+
+def test_reassign_booking_tables_rejects_inconsistent_existing_occupancy():
+    booking = Booking(id=20, user_id=3, slot_id=9, party_size=2)
+    existing = BookingTable(
+        id=1, booking_id=20, slot_table_id=101, seats_booked=2
+    )
+    slot_table = SlotTable(id=101, slot_id=9, table_id=1, occupied_seats=1)
+    session = _reassignment_session(
+        booking,
+        existing=[existing],
+        slot_tables=[(slot_table, 4)],
+    )
+    data = BookingTableReassignment(
+        assignments=[BookingTableAssignment(slot_table_id=101, seats_booked=2)]
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        reassign_booking_table_assignments(session, 20, data)
+
+    assert exc.value.status_code == 500
+    assert exc.value.detail == "Table occupancy is inconsistent with its booking assignments"
+    session.delete.assert_not_called()
+    session.add_all.assert_not_called()
+
+
+def test_reassign_booking_tables_route_delegates_inside_transaction(monkeypatch):
+    session = MagicMock()
+    employee = MagicMock()
+    data = BookingTableReassignment(
+        assignments=[BookingTableAssignment(slot_table_id=101, seats_booked=2)]
+    )
+    expected = {"id": 20}
+    transaction = MagicMock(return_value=nullcontext())
+    service = MagicMock(return_value=expected)
+    monkeypatch.setattr("app.routers.booking.booking_transaction", transaction)
+    monkeypatch.setattr(
+        "app.routers.booking.reassign_booking_table_assignments",
+        service,
+    )
+
+    result = reassign_booking_tables(20, data, session, employee)
 
     assert result == expected
     transaction.assert_called_once_with(session)

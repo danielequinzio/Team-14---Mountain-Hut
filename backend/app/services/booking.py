@@ -14,6 +14,7 @@ from app.models import (
     Table,
     User,
 )
+from app.models.booking import BookingTableReassignment
 from app.services.slot import HUT_TIMEZONE, hut_time as _hut_time, slot_end, slot_start
 
 from itertools import combinations
@@ -330,4 +331,105 @@ def change_booking_for_staff(
             ]
         )
 
+    return booking_response(session, booking)
+
+
+def reassign_booking_table_assignments(
+    session: Session,
+    booking_id: int,
+    data: BookingTableReassignment,
+) -> dict:
+    booking = session.get(Booking, booking_id)
+    if booking is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")
+
+    requested = {
+        assignment.slot_table_id: assignment.seats_booked
+        for assignment in data.assignments
+    }
+    if len(requested) != len(data.assignments):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "A slot table cannot be assigned more than once",
+        )
+    if sum(requested.values()) != booking.party_size:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Assigned seats must match the booking party size",
+        )
+
+    existing = session.exec(
+        select(BookingTable).where(BookingTable.booking_id == booking.id)
+    ).all()
+    existing_seats = {row.slot_table_id: row.seats_booked for row in existing}
+    slot_table_ids = set(requested) | set(existing_seats)
+    slot_tables = session.exec(
+        select(SlotTable, Table.capacity)
+        .join(Table, Table.id == SlotTable.table_id)
+        .where(SlotTable.id.in_(slot_table_ids))
+    ).all()
+    table_by_id = {
+        slot_table.id: (slot_table, capacity)
+        for slot_table, capacity in slot_tables
+    }
+
+    if any(slot_table_id not in table_by_id for slot_table_id in requested):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "One or more tables are not assigned to the booking slot",
+        )
+    if any(slot_table_id not in table_by_id for slot_table_id in existing_seats):
+        raise HTTPException(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "Existing table assignment is inconsistent",
+        )
+    if any(
+        table_by_id[slot_table_id][0].slot_id != booking.slot_id
+        for slot_table_id in requested
+    ):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "All tables must belong to the booking slot",
+        )
+    if any(
+        table_by_id[slot_table_id][0].slot_id != booking.slot_id
+        for slot_table_id in existing_seats
+    ):
+        raise HTTPException(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "Existing table assignment is inconsistent",
+        )
+
+    new_occupancy = {}
+    for slot_table_id, (slot_table, capacity) in table_by_id.items():
+        old_seats = existing_seats.get(slot_table_id, 0)
+        if slot_table.occupied_seats < old_seats:
+            raise HTTPException(
+                status.HTTP_500_INTERNAL_SERVER_ERROR,
+                "Table occupancy is inconsistent with its booking assignments",
+            )
+        occupied = slot_table.occupied_seats - old_seats + requested.get(slot_table_id, 0)
+        if occupied > capacity:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "There are not enough seats at one or more tables",
+            )
+        new_occupancy[slot_table_id] = occupied
+
+    for slot_table_id, occupied in new_occupancy.items():
+        table_by_id[slot_table_id][0].occupied_seats = occupied
+    for assignment in existing:
+        session.delete(assignment)
+    session.flush()
+    session.add_all(
+        [
+            BookingTable(
+                booking_id=booking.id,
+                slot_table_id=slot_table_id,
+                seats_booked=seats_booked,
+            )
+            for slot_table_id, seats_booked in requested.items()
+        ]
+    )
+    session.flush()
     return booking_response(session, booking)

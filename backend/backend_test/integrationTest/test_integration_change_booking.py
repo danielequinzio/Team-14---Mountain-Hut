@@ -15,7 +15,16 @@ from sqlmodel import select
 import app.routers.booking as booking_router
 import app.services.notification as notification
 from app.main import app
-from app.models import Booking, BookingRequirement, Roles, Slot, SlotTable, Table, User
+from app.models import (
+    Booking,
+    BookingRequirement,
+    BookingTable,
+    Roles,
+    Slot,
+    SlotTable,
+    Table,
+    User,
+)
 from app.services.auth import hash_password
 
 HUT_TZ = ZoneInfo("Europe/Rome")
@@ -71,6 +80,13 @@ def change_as_staff(client, booking_id: int, **payload):
     return client.patch(f"{URL}/staff/{booking_id}", json=payload)
 
 
+def reassign_tables_as_staff(client, booking_id: int, assignments: list[dict]):
+    return client.patch(
+        f"{URL}/{booking_id}/tables",
+        json={"assignments": assignments},
+    )
+
+
 def stored_booking(session, booking_id: int) -> Booking:
     session.expire_all()  # read what the api committed
     return session.get(Booking, booking_id)
@@ -82,6 +98,25 @@ def occupied_seats(session, slot_id: int) -> dict[int, int]:
         select(Table.number, SlotTable.occupied_seats)
         .join(Table, Table.id == SlotTable.table_id)
         .where(SlotTable.slot_id == slot_id)
+    ).all()
+    return dict(rows)
+
+
+def slot_table_ids(session, slot_id: int) -> dict[int, int]:
+    rows = session.exec(
+        select(Table.number, SlotTable.id)
+        .join(SlotTable, SlotTable.table_id == Table.id)
+        .where(SlotTable.slot_id == slot_id)
+    ).all()
+    return dict(rows)
+
+
+def booking_table_assignments(session, booking_id: int) -> dict[int, int]:
+    rows = session.exec(
+        select(Table.number, BookingTable.seats_booked)
+        .join(SlotTable, SlotTable.id == BookingTable.slot_table_id)
+        .join(Table, Table.id == SlotTable.table_id)
+        .where(BookingTable.booking_id == booking_id)
     ).all()
     return dict(rows)
 
@@ -496,3 +531,111 @@ def test_staff_change_rolls_back_when_target_slot_has_insufficient_seats(
     assert occupied_seats(session, original_slot) == {1: 2, 2: 0, 3: 0}
     assert occupied_seats(session, target_slot) == {1: 0, 2: 4, 3: 6}
     assert stored_requirements(session) == [(False, "Vegetarian")]
+
+
+# ---------- Tests: staff table reassignment ----------
+
+def test_staff_reassigns_booking_across_tables(as_hiker, employee, session, lunch):
+    booking_id = book(as_hiker, 4)
+    table_ids = slot_table_ids(session, lunch)
+    login(as_hiker, employee)
+
+    response = reassign_tables_as_staff(
+        as_hiker,
+        booking_id,
+        [
+            {"slot_table_id": table_ids[1], "seats_booked": 2},
+            {"slot_table_id": table_ids[2], "seats_booked": 2},
+        ],
+    )
+
+    assert response.status_code == 200
+    assert response.json()["party_size"] == 4
+    assert seats_by_table(response) == {1: 2, 2: 2}
+    assert booking_table_assignments(session, booking_id) == {1: 2, 2: 2}
+    assert occupied_seats(session, lunch) == {1: 2, 2: 2, 3: 0}
+
+
+def test_table_reassignment_rejects_hiker(as_hiker, session, lunch):
+    booking_id = book(as_hiker, 2)
+    table_ids = slot_table_ids(session, lunch)
+
+    response = reassign_tables_as_staff(
+        as_hiker,
+        booking_id,
+        [{"slot_table_id": table_ids[2], "seats_booked": 2}],
+    )
+
+    assert response.status_code == 403
+    assert booking_table_assignments(session, booking_id) == {1: 2}
+    assert occupied_seats(session, lunch) == {1: 2, 2: 0, 3: 0}
+
+
+@pytest.mark.parametrize(
+    "duplicate",
+    [True, False],
+    ids=["duplicate-table", "wrong-seat-total"],
+)
+def test_table_reassignment_rejects_invalid_assignment_payload(
+    as_hiker, employee, session, lunch, duplicate
+):
+    booking_id = book(as_hiker, 2)
+    table_id = slot_table_ids(session, lunch)[1]
+    assignments = (
+        [
+            {"slot_table_id": table_id, "seats_booked": 1},
+            {"slot_table_id": table_id, "seats_booked": 1},
+        ]
+        if duplicate
+        else [{"slot_table_id": table_id, "seats_booked": 1}]
+    )
+    login(as_hiker, employee)
+
+    response = reassign_tables_as_staff(as_hiker, booking_id, assignments)
+
+    assert response.status_code == 400
+    assert stored_booking(session, booking_id).party_size == 2
+    assert booking_table_assignments(session, booking_id) == {1: 2}
+    assert occupied_seats(session, lunch) == {1: 2, 2: 0, 3: 0}
+
+
+def test_table_reassignment_rejects_table_from_another_slot(
+    as_hiker, employee, session, lunch, dinner
+):
+    booking_id = book(as_hiker, 2)
+    foreign_table_id = slot_table_ids(session, dinner)[1]
+    login(as_hiker, employee)
+
+    response = reassign_tables_as_staff(
+        as_hiker,
+        booking_id,
+        [{"slot_table_id": foreign_table_id, "seats_booked": 2}],
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "All tables must belong to the booking slot"}
+    assert occupied_seats(session, lunch) == {1: 2, 2: 0, 3: 0}
+    assert occupied_seats(session, dinner) == {1: 0, 2: 0, 3: 0}
+
+
+def test_table_reassignment_rolls_back_when_capacity_would_be_exceeded(
+    as_hiker, employee, session, add_slot
+):
+    slot = add_slot(at(far_day(), LUNCH), occupied={2: 3})
+    booking_id = book(as_hiker, 2)
+    target_table_id = slot_table_ids(session, slot)[2]
+    login(as_hiker, employee)
+
+    response = reassign_tables_as_staff(
+        as_hiker,
+        booking_id,
+        [{"slot_table_id": target_table_id, "seats_booked": 2}],
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": "There are not enough seats at one or more tables"
+    }
+    assert stored_booking(session, booking_id).party_size == 2
+    assert booking_table_assignments(session, booking_id) == {1: 2}
+    assert occupied_seats(session, slot) == {1: 2, 2: 3, 3: 0}

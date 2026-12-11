@@ -26,6 +26,7 @@ from app.services.booking import (
     ensure_change_allowed,
     find_slot,
     get_user,
+    reassign_booking_table_assignments,
     release_tables,
 )
 
@@ -36,7 +37,7 @@ from app.services.notification import (
     send_booking_confirmation,
     send_booking_cancellation,
 )
-from app.models.booking import BookingDetails, BookingTable
+from app.models.booking import BookingDetails, BookingTable, BookingTableReassignment
 from app.models.booking_requirement import BookingRequirementCreate
 
 router = APIRouter(prefix="/booking", tags=["booking"])
@@ -291,6 +292,17 @@ def update_booking_for_staff(
 ):
     with booking_transaction(session):
         return change_booking_for_staff(session, booking_id, data)
+
+
+@router.patch("/{booking_id}/tables")
+def reassign_booking_tables(
+    booking_id: int,
+    data: BookingTableReassignment,
+    session: SessionDep,
+    _user: EmployeeOrWarden,
+):
+    with booking_transaction(session):
+        return reassign_booking_table_assignments(session, booking_id, data)
 
 
 @router.delete("/{booking_id}", status_code=status.HTTP_204_NO_CONTENT)
