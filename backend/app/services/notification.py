@@ -21,7 +21,9 @@ from app.services.email_template import (
     render_account_html,
     render_cancellation_html,
     render_change_html,
+    render_hiker_returned_html,
     render_html,
+    render_overdue_hike_html,
     render_password_reset_html,
 )
 
@@ -331,6 +333,8 @@ def send_booking_cancellation(cancellation: BookingConfirmation) -> None:
 
 # ---------- overdue hike: email to the wardens ----------
 
+UNKNOWN_HIKER = "Unknown hiker"  # the HTML templates need a name: a hike may have no hiker
+
 @dataclass(frozen=True)
 class OverdueAlert:
     # plain data, so the email doesn't depend on the job's db session
@@ -389,7 +393,22 @@ def send_overdue_alert(recipients: list[str], alert: OverdueAlert) -> None:
         return
 
     try:
-        _send(compose_overdue_email(recipients, alert))
+        message = compose_overdue_email(recipients, alert)
+        try:
+            message.add_alternative(render_overdue_hike_html(
+                hiker_name=alert.hiker_name or UNKNOWN_HIKER,
+                hike_name=alert.hike_name,
+                destination_name=alert.destination_name,
+                expected_arrival=alert.expected_arrival.astimezone(HUT_TIMEZONE),
+                missing_hours=alert.missing_hours,
+                hiker_mobile=alert.hiker_mobile,
+                emergency_contact=alert.emergency_contact,
+                points=alert.points,
+            ), subtype="html")
+        except Exception:  # the design must never stop the plain-text alert from being sent
+            logger.exception("HTML version of overdue alert for hike #%d not built: sending plain text only",
+                             alert.hike_id)
+        _send(message)
     except (smtplib.SMTPException, OSError, ValueError):  # ValueError: malformed address
         logger.exception("Overdue alert for hike #%d not sent", alert.hike_id)
 
@@ -450,6 +469,18 @@ def send_hike_arrived(recipients: list[str], alert: ArrivalAlert) -> None:
         return
 
     try:
-        _send(compose_arrival_email(recipients, alert))
+        message = compose_arrival_email(recipients, alert)
+        try:
+            message.add_alternative(render_hiker_returned_html(
+                hiker_name=alert.hiker_name or UNKNOWN_HIKER,
+                hike_name=alert.hike_name,
+                destination_name=alert.destination_name,
+                expected_arrival=alert.expected_arrival.astimezone(HUT_TIMEZONE),
+                arrived_at=alert.arrived_at.astimezone(HUT_TIMEZONE),
+            ), subtype="html")
+        except Exception:  # the design must never stop the plain-text email from being sent
+            logger.exception("HTML version of arrival of hike #%d not built: sending plain text only",
+                             alert.hike_id)
+        _send(message)
     except (smtplib.SMTPException, OSError, ValueError):  # ValueError: malformed address
         logger.exception("Arrival of hike #%d not sent", alert.hike_id)

@@ -548,19 +548,35 @@ def render_overdue_hike_html(
     destination_name: str,
     expected_arrival: datetime,
     missing_hours: int,
+    hiker_mobile: str | None = None,
+    emergency_contact: str | None = None,
+    points: tuple[str, ...] = (),
 ) -> str:
-    """Render the overdue-hiker alert email for the warden."""
+    """Render the overdue-hiker alert email for the warden.
+
+    The contacts and the route are what the wardens need to act: each row is left out when unknown.
+    """
     safe_hiker = escape(hiker_name.strip(), quote=True)
     safe_hike = escape(hike_name.strip(), quote=True)
     safe_destination = escape(destination_name.strip(), quote=True)
     expected = f"{format_long_date(expected_arrival)} at {expected_arrival:%H:%M}"
-    rows = "".join([
-        _row("Hiker", safe_hiker),
+    rows = [_row("Hiker", safe_hiker)]
+    if hiker_mobile and hiker_mobile.strip():
+        rows.append(_row("Hiker mobile", _text(hiker_mobile)))
+    if emergency_contact and emergency_contact.strip():
+        rows.append(_row("Emergency contact", _text(emergency_contact)))
+    rows += [
         _row("Hike", safe_hike),
         _row("Destination", safe_destination),
+    ]
+    route = [_text(point) for point in points if point and point.strip()]
+    if route:
+        rows.append(_row("Route", "<br>".join(route)))  # one point per line, in the hike's order
+    rows += [
         _row("Expected return", expected),
         _row("Time overdue", f"{missing_hours} hours", last=True),
-    ])
+    ]
+    rows = "".join(rows)
     return _render_hike_status_html(
         title=f"Overdue hiker alert - {safe_hiker}",
         preheader=f"{safe_hiker} has not checked in after the expected return time.",

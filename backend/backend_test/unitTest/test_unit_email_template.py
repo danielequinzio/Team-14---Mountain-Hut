@@ -242,6 +242,42 @@ def test_overdue_hike_html_contains_alert_details_and_escapes_user_text():
     assert "<Anna>" not in html
 
 
+
+def test_overdue_hike_html_shows_contacts_and_route_in_order_escaped():
+    html = render_overdue_hike_html(
+        hiker_name="Anna Rossi",
+        hike_name="Lago Nero",
+        destination_name="Rifugio Lago Nero",
+        expected_arrival=datetime(2030, 1, 1, 13, 30, tzinfo=HUT_TIMEZONE),
+        missing_hours=3,
+        hiker_mobile="+39 333 123 4567",
+        emergency_contact="Marco <brother>",
+        points=("Colle Nero", "Lago & Baita"),
+    )
+
+    assert "Hiker mobile" in html
+    assert "+39 333 123 4567" in html
+    assert "Emergency contact" in html
+    assert "Marco &lt;brother&gt;" in html
+    assert "Colle Nero<br>Lago &amp; Baita" in html  # one per line, in the hike's order
+
+
+def test_overdue_hike_html_leaves_out_unknown_contacts_and_route():
+    html = render_overdue_hike_html(
+        hiker_name="Anna Rossi",
+        hike_name="Lago Nero",
+        destination_name="Rifugio Lago Nero",
+        expected_arrival=datetime(2030, 1, 1, 13, 30, tzinfo=HUT_TIMEZONE),
+        missing_hours=3,
+        hiker_mobile="  ",
+        emergency_contact=None,
+        points=("", "  "),
+    )
+
+    assert "Hiker mobile" not in html
+    assert "Emergency contact" not in html
+    assert "Route" not in html
+
 def test_hiker_returned_html_contains_safe_arrival_and_resolution():
     html = render_hiker_returned_html(
         hiker_name="Anna Rossi",
