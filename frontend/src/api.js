@@ -779,3 +779,46 @@ export function markHikeSafeArrival(hikeId) {
     method: "POST",
   });
 }
+
+// ----------------------------------
+// MH-13: EMPLOYEE CHANGE RESERVATION
+// ----------------------------------
+
+// Staff-only booking overview for a selected slot.
+export function getStaffSlotBookings(slotId) {
+  return request(`/booking/slot/${encodeURIComponent(slotId)}`);
+}
+
+// Full slot detail includes the slot-table IDs and remaining seats needed by MH-13.
+export function getStaffSlotDetails(slotId) {
+  return request(`/slots/${encodeURIComponent(slotId)}`);
+}
+
+// Staff endpoint is deliberately separate from the hiker-owned PATCH /booking/{id}.
+// Send only the fields belonging to the section being saved.
+export function updateStaffBooking(bookingId, { date, time, partySize, requirements } = {}) {
+  const body = {};
+  if (date !== undefined && time !== undefined) {
+    body.date = date;
+    body.time = time;
+  }
+  if (partySize !== undefined) body.party_size = Number(partySize);
+  if (requirements !== undefined) {
+    body.requirements = requirements.map((item) => ({
+      allergies: Boolean(item.allergies),
+      description: item.description,
+    }));
+  }
+  return request(`/booking/staff/${encodeURIComponent(bookingId)}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+// Table reassignment is its own transaction and therefore has its own Save/Discard UI.
+export function updateStaffBookingTables(bookingId, assignments) {
+  return request(`/booking/${encodeURIComponent(bookingId)}/tables`, {
+    method: "PATCH",
+    body: JSON.stringify({ assignments }),
+  });
+}
