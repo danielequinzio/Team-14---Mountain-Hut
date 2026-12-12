@@ -25,6 +25,7 @@ from app.models import (
 from app.routers import auth, availability, menu, slot, booking, hike, tables, user, point
 from app.config import CORS_ORIGINS, DATA_SEED
 from app.services.auth import hash_password
+from app.services.booking_update_notifier import BookingUpdateMiddleware  # MH-14
 
 
 @asynccontextmanager
@@ -535,6 +536,8 @@ def seeding(session: Session): # pragma: no cover
 
 
 app = FastAPI(lifespan=lifespan)
+
+app.add_middleware(BookingUpdateMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
