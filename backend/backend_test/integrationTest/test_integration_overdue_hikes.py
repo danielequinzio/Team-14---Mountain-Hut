@@ -20,7 +20,7 @@ import pytest
 from sqlmodel import select
 
 from app.main import app
-from app.models import Hike, HikePoint, Notification, Point, Roles, User
+from app.models import Hike, HikePoint, Notification, PartyMember, Point, Roles, User
 from app.models.hike import HUT_TIMEZONE
 from app.routers.hike import RETURNED_VISIBLE_HOURS
 from app.services.auth import hash_password
@@ -123,6 +123,9 @@ def test_hiker_cannot_see_overdue_hikes(client, session, hiker):
 @pytest.mark.parametrize("role", [Roles.WARDEN, Roles.EMPLOYEE])
 def test_staff_sees_the_overdue_hike_with_what_is_needed_to_act(client, session, hiker, points, role):
     hike_id = add_hike(session, hiker, timedelta(hours=3, minutes=10), [points[1], points[0]])
+    member = PartyMember(hike_id=hike_id, name="Marco", surname="Rossi", phone_number="+39 333 123 4567")
+    session.add(member)
+    session.commit()
     notify(session, hike_id, 2, 3)
     login(client, add_user(session, "giulia.ferrero", role))
 
@@ -135,6 +138,12 @@ def test_staff_sees_the_overdue_hike_with_what_is_needed_to_act(client, session,
     assert hike["emergency_contact"] == "+39 333 876 5432 - Elena Rossi"
     assert hike["missing_hours"] == 3  # the latest notification
     assert [point["name"] for point in hike["points"]] == ["Lago Nero", "Sportinia"]
+    assert hike["party_members"] == [{
+        "id": member.id,
+        "name": "Marco",
+        "surname": "Rossi",
+        "phone_number": "+39 333 123 4567",
+    }]
 
 
 # ---------- Tests: which hikes are overdue ----------

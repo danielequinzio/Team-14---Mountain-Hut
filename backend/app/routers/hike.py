@@ -355,7 +355,9 @@ def get_overdue_hikes(session: SessionDep, user: EmployeeOrWarden):
         # the missing hikers first, the most late first
         .order_by(col(Hike.arrived), latest.c.missing_hours.desc(), col(Hike.expected_arrival))
     ).all()
-    points = _points_of(session, [hike for hike, _, _ in rows])
+    hikes = [hike for hike, _, _ in rows]
+    points = _points_of(session, hikes)
+    party_members = _party_members_of(session, hikes)
     return [
         OverdueHikePublic(
             **hike.model_dump(),
@@ -366,6 +368,7 @@ def get_overdue_hikes(session: SessionDep, user: EmployeeOrWarden):
             emergency_contact=hiker.emergency_contact,
             missing_hours=missing_hours,
             points=points[hike.id],
+            party_members=party_members[hike.id],
         )
         for hike, hiker, missing_hours in rows
     ]
