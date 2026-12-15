@@ -4,6 +4,7 @@ import { useAuth } from "../auth/AuthContext";
 import { resolveAfterLogin } from "../auth/roles";
 import AuthLayout from "../components/AuthLayout";
 import FormField, { PasswordField } from "../components/FormField";
+import LogoutButton from "../components/LogoutButton";
 
 const EMAIL_PATTERN = /^[^\s@]+@([^\s@.]+\.)+[^\s@.]+$/;
 
@@ -155,7 +156,7 @@ function validateNewPassword(current, newPassword, confirm) {
 // password arrived by email: the user types the new one twice. Once it's changed the
 // server sends a new session cookie and the user is let in (Login redirects as usual).
 function ChangePasswordStep({ temporaryPassword }) {
-  const { user, changePassword, logout } = useAuth();
+  const { user, changePassword } = useAuth();
 
   // after a page reload the temporary password is no longer known: ask for it again
   const askCurrent = !temporaryPassword;
@@ -198,9 +199,7 @@ function ChangePasswordStep({ temporaryPassword }) {
       footer={
         <>
           Not you?{" "}
-          <button type="button" className="au-link" onClick={logout}>
-            Log out
-          </button>
+          <LogoutButton className="au-link" />
         </>
       }
     >

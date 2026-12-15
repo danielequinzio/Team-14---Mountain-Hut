@@ -1,0 +1,77 @@
+/* Confirmation dialog of the logout button. Every class starts with "lo-" so it
+   does not clash with the "au-" (logged-in area) or "lp-" (landing) styles. */
+
+.lo-dialog {
+  width: min(92vw, 400px);
+  padding: 24px;
+  border: 1px solid #64748b;
+  border-radius: 14px;
+  background: #161e29;
+  color: #e6edf3;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.lo-dialog::backdrop {
+  background: rgba(13, 17, 23, 0.72);
+}
+
+.lo-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.lo-text {
+  margin: 0 0 22px;
+  color: #cbd5e1;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.lo-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.lo-btn {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.lo-btn--primary {
+  background: #e7b96a;
+  color: #0d1117;
+}
+
+.lo-btn--primary:hover {
+  background: #f0c77f;
+}
+
+.lo-btn--ghost {
+  border-color: #64748b;
+  background: #161e29;
+  color: #e6edf3;
+}
+
+.lo-btn--ghost:hover {
+  border-color: #8193ab;
+  background: #1c2635;
+}
+
+.lo-btn:focus-visible {
+  outline: 2px solid #e7b96a;
+  outline-offset: 3px;
+}
+
+.lo-btn[disabled] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
