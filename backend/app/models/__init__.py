@@ -27,6 +27,7 @@ from app.models.hike import (
     PointPublic,
     PopularHikeCreate,
     PopularHikePublic,
+    OverdueHikePublic
 )
 from app.models.menu import Menu, MenuCreate, MenuPatch, PublicMenu, SlotMenuUpdate
 from app.models.slot import (
@@ -108,4 +109,5 @@ __all__ = [
     "RegisterRequestEmployee",
     "Guest",
     "HikerSearchResult",
+    "OverdueHikePublic"
 ]

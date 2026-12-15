@@ -51,7 +51,7 @@ Inside the project there are some seed data including some users:
 
 |role|email|pwd|
 |----|----|----|
-|warden|luca.bonetti@rifugio.example|warden|
+|warden|wardermh14@gmail.com|warden|
 |Employee|giulia.ferrero@rifugio.example|employee|
 |Hiker|anna.rossi@mail.example|hiker|
 |Hiker|paolo.bianchi@mail.example|hiker|
