@@ -15,7 +15,7 @@
 .cb-card-heading p{margin:8px 0 0;color:#cbd5e1;font-size:14px;line-height:1.6}
 .cb-card-heading .au-btn{flex:none}
 .cb-kicker{color:#e7b96a;font-size:11px;font-weight:800;letter-spacing:.14em}
-.cb-hiker-name{font-family:ui-monospace,SFMono-Regular,Menlo,monospace!important;color:#f07878!important;font-size:15px!important}
+.cb-hiker-name{font-family:inherit!important;color:#e6edf3!important;font-size:15px!important;font-weight:600!important}
 .cb-pill{flex:none;padding:7px 11px;border:1px solid #64748b;border-radius:999px;background:#1c2635;color:#e6edf3;font-size:12px;font-weight:700}
 .cb-overview-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .cb-overview-grid>div{padding:14px;border:1px solid #39485c;border-radius:11px;background:#111821;min-width:0}
@@ -78,3 +78,32 @@
 @media(max-width:540px){.cb-tabs{position:static;grid-template-columns:1fr}.cb-tab{justify-content:flex-start;min-height:46px}.cb-time-fields,.cb-table-grid,.cb-time-summary{grid-template-columns:1fr}.cb-card-heading{flex-direction:column}.cb-card-heading>.au-btn{width:100%}.cb-overview-grid{grid-template-columns:1fr 1fr}.cb-requirement-read{align-items:flex-start;flex-direction:column}.cb-requirement-kind{max-width:100%}.cb-requirement-kind span{padding:8px 14px}}
 .cb-table-head>div>span{font-size:11px;color:#94a3b8;margin-top:3px}
 .cb-table-head strong{font-size:15px}
+
+/* Timeslot comparison and date availability feedback */
+.cb-time-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.cb-time-summary--new>div{border-color:rgba(231,185,106,.55);background:#192332}
+.cb-time-summary--current strong+strong,.cb-time-summary--new strong+strong{display:block;margin-top:7px;color:#e7b96a}
+.cb-feedback--info{padding:12px 14px;border:1px solid rgba(231,185,106,.35);border-radius:9px;background:rgba(231,185,106,.08);color:#e9c987}
+@media(max-width:540px){.cb-time-comparison{grid-template-columns:1fr}}
+
+/* Keep date-availability feedback in normal document flow, below the date/time controls. */
+.cb-time-availability{
+  display:block;
+  position:relative;
+  z-index:0;
+  width:100%;
+  margin-top:18px;
+  clear:both;
+}
+.cb-time-availability .cb-feedback{
+  display:block;
+  position:static;
+  box-sizing:border-box;
+  width:fit-content;
+  max-width:100%;
+  margin:0;
+}
+.cb-time-fields{
+  position:relative;
+  z-index:1;
+}

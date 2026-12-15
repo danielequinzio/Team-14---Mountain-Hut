@@ -125,6 +125,15 @@ export default function ChangeBooking() {
 
   useEffect(() => { loadBooking(); }, [loadBooking]);
 
+  // Successful-save confirmations are temporary and disappear automatically.
+  useEffect(() => {
+    if (!messages.details && !messages.tables && !messages.time) return undefined;
+    const timeout = window.setTimeout(() => {
+      setMessages({ details: "", tables: "", time: "" });
+    }, 5000);
+    return () => window.clearTimeout(timeout);
+  }, [messages.details, messages.tables, messages.time]);
+
   const tableCards = useMemo(() => {
     if (!slotDetails) return [];
     const physicalById = new Map(physicalTables.map((table) => [String(table.id), table]));
@@ -156,6 +165,9 @@ export default function ChangeBooking() {
   const timeChanged = Boolean(slotDetails) && (
     timeDraft.date !== hutDateTime(slotDetails.start_time).date || String(timeDraft.slotId) !== String(slotDetails.id)
   );
+  const selectedNewSlot = availableSlots.find((slot) => String(slot.id) === String(timeDraft.slotId));
+  const hasTimeslotsForDate = availableSlots.length > 0;
+  const hasSuitableTimeslot = availableSlots.some((slot) => Number(slot.seatsAvailable) >= Number(booking?.party_size));
   const requirementPeople = detailsDraft.requirements.reduce((sum, item) => sum + (Number(item.people) || 0), 0);
   const partySizeValid = Number.isInteger(Number(detailsDraft.partySize)) && Number(detailsDraft.partySize) >= 1;
 
@@ -234,7 +246,9 @@ export default function ChangeBooking() {
         const sameSlot = String(slot.id) === String(slotDetails?.id);
         return { ...slot, seatsAvailable: free + (sameSlot ? Number(booking.party_size) : 0) };
       }));
-      setAvailableSlots(detailed.filter((slot) => slot.seatsAvailable >= Number(booking.party_size)));
+      // Keep full slots in the result too, so the UI can explain why a date
+      // has no selectable times instead of presenting an empty dropdown.
+      setAvailableSlots(detailed);
     } catch (error) {
       setSectionError("time", error.message || "Could not load available time slots.");
     } finally { setSlotsLoading(false); }
@@ -457,16 +471,33 @@ export default function ChangeBooking() {
             <div className="cb-card-heading"><div><span className="cb-kicker">RESERVATION TIME</span><h2>Move booking to another timeslot</h2><p>{editing.time ? "Select a date and an available slot with enough seats for this party." : "The reservation currently belongs to this date and timeslot."}</p></div>{!editing.time && <button type="button" className="au-btn au-btn--ghost" onClick={() => startEditing("time")}>Edit timeslot</button>}</div>
             {!editing.time ? <div className="cb-time-summary"><div><span>Current date</span><strong>{displayDate(currentDate.date)}</strong></div><div><span>Current timeslot</span><strong>{currentDate.time} – {currentEnd.time}</strong></div><div><span>Party size</span><strong>{booking.party_size} guests</strong></div></div> : (
               <>
+                <div className="cb-time-comparison">
+                  <div className="cb-time-summary cb-time-summary--current">
+                    <div><span>Current timeslot</span><strong>{displayDate(currentDate.date)}</strong><strong>{currentDate.time} – {currentEnd.time}</strong></div>
+                  </div>
+                  <div className="cb-time-summary cb-time-summary--new">
+                    <div><span>New timeslot</span><strong>{timeDraft.date ? displayDate(timeDraft.date) : "Select a date"}</strong><strong>{selectedNewSlot ? `${selectedNewSlot.start} – ${selectedNewSlot.end}` : "Select a timeslot"}</strong></div>
+                  </div>
+                </div>
                 <div className="cb-time-fields">
                   <div className="cb-field"><label htmlFor="cb-date">New date</label><input id="cb-date" type="date" min={new Date().toISOString().slice(0, 10)} value={timeDraft.date} onChange={(event) => loadSlotsForDate(event.target.value)} /></div>
-                  <div className="cb-field"><label htmlFor="cb-slot">Available timeslot</label><select id="cb-slot" value={timeDraft.slotId} onChange={(event) => setTimeDraft((current) => ({ ...current, slotId: event.target.value }))} disabled={!availableSlots.length || slotsLoading}><option value="">{slotsLoading ? "Loading slots…" : "Choose a timeslot"}</option>{availableSlots.map((slot) => <option key={slot.id} value={slot.id}>{slot.start} – {slot.end} · {slot.seatsAvailable} seats available</option>)}</select></div>
+                  <div className="cb-field"><label htmlFor="cb-slot">New timeslot</label><select id="cb-slot" value={timeDraft.slotId} onChange={(event) => setTimeDraft((current) => ({ ...current, slotId: event.target.value }))} disabled={!availableSlots.length || slotsLoading}><option value="">{slotsLoading ? "Loading slots…" : "Choose a timeslot"}</option>{availableSlots.map((slot) => {
+                    const enoughSeats = Number(slot.seatsAvailable) >= Number(booking.party_size);
+                    return <option key={slot.id} value={slot.id} disabled={!enoughSeats}>{slot.start} – {slot.end} · {slot.seatsAvailable} seats available{!enoughSeats ? " (not enough capacity)" : ""}</option>;
+                  })}</select></div>
                 </div>
-                {slotsLoading && <p className="cb-muted">Checking capacity…</p>}
+                {(slotsLoading || (!slotsLoading && timeDraft.date && (!hasTimeslotsForDate || !hasSuitableTimeslot))) && (
+                  <div className="cb-time-availability" aria-live="polite">
+                    {slotsLoading && <p className="cb-muted">Checking capacity…</p>}
+                    {!slotsLoading && timeDraft.date && !hasTimeslotsForDate && <p className="cb-feedback cb-feedback--info" role="status">There are no timeslots scheduled for this date. Please choose another date.</p>}
+                    {!slotsLoading && hasTimeslotsForDate && !hasSuitableTimeslot && <p className="cb-feedback cb-feedback--info" role="status">All timeslots on this date are full or do not have enough available seats for this party ({booking.party_size} guests). Please choose another date.</p>}
+                  </div>
+                )}
               </>
             )}
             {errors.time && <p className="cb-feedback cb-feedback--error" role="alert">{errors.time}</p>}
             {messages.time && <p className="cb-feedback cb-feedback--success" role="status">{messages.time}</p>}
-            {editing.time && <div className="cb-actions"><button type="button" className="au-btn au-btn--ghost" onClick={discardTime} disabled={savingSection === "time"}>Cancel</button><button type="button" className="au-btn au-btn--primary" onClick={saveTime} disabled={!timeChanged || !timeDraft.slotId || savingSection === "time"}>{savingSection === "time" ? "Saving…" : "Save changes"}</button></div>}
+            {editing.time && <div className="cb-actions"><button type="button" className="au-btn au-btn--ghost" onClick={discardTime} disabled={savingSection === "time"}>Cancel</button><button type="button" className="au-btn au-btn--primary" onClick={saveTime} disabled={!timeChanged || !timeDraft.slotId || !selectedNewSlot || Number(selectedNewSlot.seatsAvailable) < Number(booking.party_size) || savingSection === "time"}>{savingSection === "time" ? "Saving…" : "Save changes"}</button></div>}
           </section>
         )}
       </main>
