@@ -181,7 +181,7 @@ export default function ChangeBooking() {
     setErrors((current) => ({ ...current, [section]: "" }));
     setMessages((current) => ({ ...current, [section]: "" }));
     setEditing((current) => ({ ...current, [section]: true }));
-    if (section === "time") loadSlotsForDate(hutDateTime(slotDetails.start_time).date);
+    if (section === "time") void loadSlotsForDate(hutDateTime(slotDetails.start_time).date);
   }
 
   async function saveDetails() {
