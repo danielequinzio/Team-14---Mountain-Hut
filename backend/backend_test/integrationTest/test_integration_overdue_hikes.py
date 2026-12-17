@@ -23,6 +23,7 @@ from app.main import app
 from app.models import Hike, HikePoint, Notification, PartyMember, Point, Roles, User
 from app.models.hike import HUT_TIMEZONE
 import app.routers.hike as hike_router
+import app.services.hike as hike_service
 from app.routers.hike import RETURNED_VISIBLE_HOURS
 from app.services.auth import hash_password
 from app.services.hike import check_overdue_hikes
@@ -255,6 +256,25 @@ def test_hike_flagged_by_the_job_is_listed_with_the_same_delay(staff_client, ses
 
     [hike] = overdue(staff_client)
     assert (hike["id"], hike["missing_hours"]) == (hike_id, 3)
+
+
+def test_job_includes_party_members_in_overdue_email_data(session, hiker, monkeypatch):
+    hike_id = add_hike(session, hiker, timedelta(hours=3, minutes=10))
+    session.add_all([
+        PartyMember(hike_id=hike_id, name="Marco", surname="Rossi", phone_number="+39 333 111 2222"),
+        PartyMember(hike_id=hike_id, name="Sara", surname="Neri"),
+    ])
+    session.commit()
+    sent_alerts = []
+    monkeypatch.setattr(hike_service, "send_overdue_alert", lambda recipients, alert: sent_alerts.append(alert))
+
+    check_overdue_hikes()
+
+    [alert] = sent_alerts
+    assert [(member.name, member.surname, member.phone_number) for member in alert.party_members] == [
+        ("Marco", "Rossi", "+39 333 111 2222"),
+        ("Sara", "Neri", None),
+    ]
 
 # ---------- Tests: "Got it" (POST /hike/{id}/overdue/ack) ----------
 

@@ -499,6 +499,13 @@ def send_booking_update(update: ReservationUpdate) -> None:
 UNKNOWN_HIKER = "Unknown hiker"  # the HTML templates need a name: a hike may have no hiker
 
 @dataclass(frozen=True)
+class PartyMemberAlert:
+    name: str
+    surname: str
+    phone_number: str | None
+
+
+@dataclass(frozen=True)
 class OverdueAlert:
     # plain data, so the email doesn't depend on the job's db session
     hike_id: int
@@ -511,6 +518,7 @@ class OverdueAlert:
     hiker_name: str | None
     hiker_mobile: str | None
     emergency_contact: str | None
+    party_members: tuple[PartyMemberAlert, ...] = ()
 
 
 def compose_overdue_email(recipients: list[str], alert: OverdueAlert) -> EmailMessage:
@@ -535,6 +543,12 @@ def compose_overdue_email(recipients: list[str], alert: OverdueAlert) -> EmailMe
         lines.append(f"Hiker mobile number: {alert.hiker_mobile}")
     if alert.emergency_contact:
         lines.append(f"Emergency contact: {alert.emergency_contact}")
+    if alert.party_members:
+        lines.append("Party members:")
+        for member in alert.party_members:
+            name = f"{member.name.strip()} {member.surname.strip()}"
+            phone = f" ({member.phone_number.strip()})" if member.phone_number and member.phone_number.strip() else ""
+            lines.append(f"- {name}{phone}")
 
     message = EmailMessage()
     # unique per hike: hikes copied from the same popular hike share the name
@@ -567,6 +581,7 @@ def send_overdue_alert(recipients: list[str], alert: OverdueAlert) -> None:
                 hiker_mobile=alert.hiker_mobile,
                 emergency_contact=alert.emergency_contact,
                 points=alert.points,
+                party_members=alert.party_members,
             ), subtype="html")
         except Exception:  # the design must never stop the plain-text alert from being sent
             logger.exception("HTML version of overdue alert for hike #%d not built: sending plain text only",

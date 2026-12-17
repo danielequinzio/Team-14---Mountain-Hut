@@ -17,7 +17,13 @@ from zoneinfo import ZoneInfo
 import pytest
 
 import app.services.notification as notification
-from app.services.notification import ArrivalAlert, OverdueAlert, send_hike_arrived, send_overdue_alert
+from app.services.notification import (
+    ArrivalAlert,
+    OverdueAlert,
+    PartyMemberAlert,
+    send_hike_arrived,
+    send_overdue_alert,
+)
 
 UTC = ZoneInfo("UTC")
 WARDENS = ["luca.bonetti@hut.example", "sara.galli@hut.example"]
@@ -36,6 +42,7 @@ def overdue():
         hiker_name="Anna Rossi",
         hiker_mobile="+39 333 123 4567",
         emergency_contact="Marco Rossi +39 333 765 4321",
+        party_members=(PartyMemberAlert("Sara", "Neri", "+39 333 555 6666"),),
     )
 
 
@@ -92,7 +99,10 @@ def test_overdue_alert_has_plain_text_and_html(smtp, overdue):
     assert "3 hours" in body
     assert "+39 333 123 4567" in body
     assert "Marco Rossi +39 333 765 4321" in body
+    assert "Sara Neri (+39 333 555 6666)" in body
     assert "Colle Nero<br>Lago Nero" in body
+    assert "Party members" in plain.get_content()
+    assert "Sara Neri (+39 333 555 6666)" in plain.get_content()
 
 
 def test_overdue_html_shows_the_hut_time(smtp, overdue):

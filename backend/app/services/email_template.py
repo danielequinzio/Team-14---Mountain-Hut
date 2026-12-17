@@ -16,7 +16,7 @@ from html import escape
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # notification.py imports this module, so a normal import would be circular
-    from app.services.notification import AccountCreated, BookingConfirmation, ReservationUpdate
+    from app.services.notification import AccountCreated, BookingConfirmation, PartyMemberAlert, ReservationUpdate
 
 # fixed English names: strftime("%A") would follow the server's locale
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -551,6 +551,7 @@ def render_overdue_hike_html(
     hiker_mobile: str | None = None,
     emergency_contact: str | None = None,
     points: tuple[str, ...] = (),
+    party_members: tuple[PartyMemberAlert, ...] = (),
 ) -> str:
     """Render the overdue-hiker alert email for the warden.
 
@@ -565,6 +566,13 @@ def render_overdue_hike_html(
         rows.append(_row("Hiker mobile", _text(hiker_mobile)))
     if emergency_contact and emergency_contact.strip():
         rows.append(_row("Emergency contact", _text(emergency_contact)))
+    members = []
+    for member in party_members:
+        name = f"{escape(member.name.strip(), quote=True)} {escape(member.surname.strip(), quote=True)}"
+        phone = f" ({_text(member.phone_number)})" if member.phone_number and member.phone_number.strip() else ""
+        members.append(f"{name}{phone}")
+    if members:
+        rows.append(_row("Party members", "<br>".join(members)))
     rows += [
         _row("Hike", safe_hike),
         _row("Destination", safe_destination),

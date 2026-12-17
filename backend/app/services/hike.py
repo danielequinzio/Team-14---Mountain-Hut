@@ -4,9 +4,9 @@ from datetime import datetime, timedelta, timezone
 from sqlmodel import Session, col, select
 
 from app.database import engine
-from app.models import Hike, HikePoint, Notification, Point, User
+from app.models import Hike, HikePoint, Notification, PartyMember, Point, User
 from app.models.user import Roles
-from app.services.notification import OverdueAlert, send_overdue_alert
+from app.services.notification import OverdueAlert, PartyMemberAlert, send_overdue_alert
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +39,19 @@ def check_overdue_hikes() -> None:
             )
         ).all()
 
+        party_members_by_hike: dict[int, list[PartyMemberAlert]] = {}
+        hike_ids = [hike.id for hike in hikes if hike.id is not None]
+        if hike_ids:
+            party_members = session.exec(
+                select(PartyMember)
+                .where(col(PartyMember.hike_id).in_(hike_ids))
+                .order_by(col(PartyMember.id))
+            ).all()
+            for member in party_members:
+                party_members_by_hike.setdefault(member.hike_id, []).append(
+                    PartyMemberAlert(member.name, member.surname, member.phone_number)
+                )
+
         for hike in hikes:
             late_hours = int((now - hike.expected_arrival) // timedelta(hours=1))
             late_hours = min(late_hours, LAST_ALERT_HOURS)
@@ -69,6 +82,7 @@ def check_overdue_hikes() -> None:
                 hiker_name=f"{hiker.name} {hiker.surname}" if hiker else None,
                 hiker_mobile=hiker.mobile_number if hiker else None,
                 emergency_contact=hiker.emergency_contact if hiker else None,
+                party_members=tuple(party_members_by_hike.get(hike.id, [])),
             ))
 
         if not alerts:
