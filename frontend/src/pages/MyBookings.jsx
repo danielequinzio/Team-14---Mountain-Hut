@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import NavBar from "../components/NavBar";
-import { getMyBookings, getMyHikes, markHikeSafeArrival } from "../api";
+import { getMyBookings, getMyHikes, markHikeSafeArrival, updateHikeParty } from "../api";
+import PartyFields, { PartySummary } from "../components/PartyFields";
+import { emptyParty, partyFromHike, partyPayload, validateParty } from "../components/partyUtils";
 import "./MyBookings.css";
 
 function formatTime(value) {
@@ -72,6 +74,10 @@ export default function MyBookings() {
   const [pendingHike, setPendingHike] = useState(null);
   const [hikeActionError, setHikeActionError] = useState("");
   const [hikeActionSuccess, setHikeActionSuccess] = useState("");
+  const [editingPartyId, setEditingPartyId] = useState(null);
+  const [partyDraft, setPartyDraft] = useState(emptyParty);
+  const [partySaving, setPartySaving] = useState(false);
+  const [partyError, setPartyError] = useState("");
   const [showRegisteredMessage, setShowRegisteredMessage] = useState(
     Boolean(location.state?.registered)
   );
@@ -175,6 +181,40 @@ export default function MyBookings() {
     } finally {
       setCompletingHikeId(null);
       setPendingHike(null);
+    }
+  }
+
+  // MH-23: the party can be given and changed until the hike starts
+  function startEditParty(hike) {
+    setEditingPartyId(hike.id);
+    setPartyDraft(partyFromHike(hike));
+    setPartyError("");
+  }
+
+  function cancelEditParty() {
+    setEditingPartyId(null);
+    setPartyError("");
+  }
+
+  async function saveParty(hike) {
+    const problem = validateParty(partyDraft);
+    if (problem) {
+      setPartyError(problem);
+      return;
+    }
+    setPartySaving(true);
+    setPartyError("");
+    try {
+      const updatedHike = await updateHikeParty(hike.id, partyPayload(partyDraft));
+      setHikes((current) =>
+        current.map((item) => (item.id === hike.id ? { ...item, ...updatedHike } : item))
+      );
+      setEditingPartyId(null);
+      setHikeActionSuccess("Party details saved.");
+    } catch (error) {
+      setPartyError(error.message || "Could not save the party details.");
+    } finally {
+      setPartySaving(false);
     }
   }
 
@@ -379,6 +419,9 @@ export default function MyBookings() {
                   const routeDescription = hike.description ?? hike.route_description;
                   const points = Array.isArray(hike.points) ? hike.points : [];
                   const cancelled = hike.arrived && wasCancelledBeforeDeparture(hike);
+                  const canEditParty = !hike.arrived && startsInFuture(hike);
+                  const editingParty = editingPartyId === hike.id;
+                  const hasParty = Boolean(hike.party_size) || (hike.party_members || []).length > 0;
                   return (
                     <article className="my-booking-card registered-hike-card" key={hike.id}>
                       <div className="registered-hike-main">
@@ -398,9 +441,43 @@ export default function MyBookings() {
                           <span className="my-booking-label">PASSAGE POINTS</span>
                           <div>{points.map((point) => <span key={point.id}>{point.name}</span>)}</div>
                         </div>}
+                        <div className="registered-hike-party">
+                          <span className="my-booking-label">PARTY</span>
+                          {editingParty ? (
+                            <form
+                              className="registered-hike-party-form"
+                              onSubmit={(event) => {
+                                event.preventDefault();
+                                void saveParty(hike);
+                              }}
+                            >
+                              <PartyFields party={partyDraft} onChange={setPartyDraft} disabled={partySaving} />
+                              {partyError && <p className="registered-hike-party-error" role="alert">{partyError}</p>}
+                              <div className="registered-hike-party-actions">
+                                <button type="submit" className="my-bookings-primary-link registered-hike-complete-button" disabled={partySaving}>
+                                  {partySaving ? "Saving…" : "Save party"}
+                                </button>
+                                <button type="button" className="my-bookings-secondary-button" onClick={cancelEditParty} disabled={partySaving}>
+                                  Cancel
+                                </button>
+                              </div>
+                            </form>
+                          ) : (
+                            <PartySummary hike={hike} />
+                          )}
+                        </div>
                       </div>
-                      {!hike.arrived && (
+                      {!hike.arrived && !editingParty && (
                         <div className="registered-hike-actions">
+                          {canEditParty && !editingParty && (
+                            <button
+                              type="button"
+                              className="my-bookings-secondary-button"
+                              onClick={() => startEditParty(hike)}
+                            >
+                              {hasParty ? "Edit party" : "Add party"}
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="my-bookings-primary-link registered-hike-complete-button"

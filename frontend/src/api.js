@@ -743,6 +743,8 @@ export function createHike({
   start_time,
   expected_arrival,
   point_ids = [],
+  party_size = null,
+  party_members = [],
 }) {
   return request("/hike", {
     method: "POST",
@@ -753,18 +755,37 @@ export function createHike({
       start_time,
       expected_arrival,
       point_ids,
+      party_size,
+      party_members,
     }),
   });
 }
 
-export function copyPopularHike({ hikeId, start_time, expected_arrival }) {
+export function copyPopularHike({
+  hikeId,
+  start_time,
+  expected_arrival,
+  party_size = null,
+  party_members = [],
+}) {
   return request("/hike/popular/copy", {
     method: "POST",
     body: JSON.stringify({
       hike_id: Number(hikeId),
       start_time,
       expected_arrival,
+      party_size,
+      party_members,
     }),
+  });
+}
+
+// PUT /hike/{id}/party (MH-23): the party of one of the logged-in hiker's hikes. It replaces
+// the old party (size and members together). Allowed only until the hike starts.
+export function updateHikeParty(hikeId, { party_size = null, party_members = [] }) {
+  return request(`/hike/${encodeURIComponent(hikeId)}/party`, {
+    method: "PUT",
+    body: JSON.stringify({ party_size, party_members }),
   });
 }
 

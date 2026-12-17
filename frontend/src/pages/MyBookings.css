@@ -506,6 +506,20 @@
   font-size: .86rem;
 }
 .registered-hike-add { margin-top: 18px; display: flex; justify-content: flex-end; }
+/* MH-23 — party of a hike */
+.registered-hike-party { margin-top: 18px; display: grid; gap: 10px; }
+.registered-hike-party-form { display: grid; gap: 16px; }
+.registered-hike-party-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.registered-hike-party-error {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(192, 91, 77, 0.4);
+  border-radius: 10px;
+  background: rgba(192, 91, 77, 0.12);
+  color: #f0b2a9;
+  font-size: .9rem;
+  line-height: 1.5;
+}
 .hike-registration-success { margin-bottom: 18px; }
 @media (max-width: 640px) {
   .account-view-tabs { gap: 0; }
@@ -522,6 +536,7 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: flex-end;
+  gap: 12px;
 }
 
 .registered-hike-complete-button {
