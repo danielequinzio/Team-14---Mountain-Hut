@@ -18,6 +18,7 @@ from app.models import (
     Hike,
     HikePoint,
     Menu,
+    PartyMember,
     Point,
     Roles,
     Slot,
@@ -550,11 +551,16 @@ def seed_hikes(session: Session): # pragma: no cover
 
 
 OVERDUE_HOURS = 5
+OVERDUE_PARTIES = {
+    # username: (party size, the hiker included, [(name, surname, phone number)] of the other members)
+    "anna.rossi": (3, [("Marta", "Rossi", "+39 333 567 8901"), ("Davide", "Conti", "+39 333 678 9012")]),
+    "paolo.bianchi": (2, [("Sara", "Bianchi", None)]),  # the phone number is optional
+}
 
 
 def seed_overdue_hike(session: Session): # pragma: no cover
     # OVERDUE_SEED: every sample hiker gets a copy of a popular hike that should have ended 5 hours ago,
-    # a different hike each, picked at random
+    # a different hike each, picked at random, with the party of OVERDUE_PARTIES
     if not OVERDUE_SEED:
         return
     usernames = [username for username, *_, role, _, _, _ in USERS if role == Roles.HIKER]
@@ -587,13 +593,16 @@ def seed_overdue_hike(session: Session): # pragma: no cover
             point_ids = session.exec(
                 select(HikePoint.point_id).where(HikePoint.hike_id == popular.id).order_by(HikePoint.id)
             ).all()
+            party_size, members = OVERDUE_PARTIES.get(hiker.username, (None, []))
             hike = Hike(hiker_id=hiker.id, name=popular.name, destination_name=popular.destination_name,
                         description=popular.description, duration_minutes=popular.duration_minutes,
                         start_time=expected_arrival - timedelta(minutes=popular.duration_minutes),
-                        expected_arrival=expected_arrival)
+                        expected_arrival=expected_arrival, party_size=party_size)
             session.add(hike)
-            session.flush()  # gives the hike its id, needed by hike_point
+            session.flush()  # gives the hike its id, needed by hike_point and party_member
             session.add_all([HikePoint(hike_id=hike.id, point_id=point_id) for point_id in point_ids])
+            session.add_all([PartyMember(hike_id=hike.id, name=name, surname=surname, phone_number=phone_number)
+                             for name, surname, phone_number in members])
 
 
 def seeding(session: Session): # pragma: no cover
