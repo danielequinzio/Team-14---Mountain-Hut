@@ -467,7 +467,6 @@ export default function DefineSlot() {
               <label>
                 Table number
                 <input
-                  autoFocus
                   type="number"
                   min="1"
                   step="1"

@@ -14,7 +14,7 @@ PyJWT==2.15.1
 pwdlib[argon2]==0.3.1        # PasswordHash.recommended() = argon2
 python-dotenv==1.2.4
 tzdata==2025.2               # ZoneInfo("Europe/Rome")
-
+apscheduler>=3.10,<4
 # --- pulled in by the packages above (pinned for reproducible builds) ---
 annotated-doc==0.0.5
 annotated-types==0.8.0

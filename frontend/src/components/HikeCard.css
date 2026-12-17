@@ -1,0 +1,169 @@
+.hc {
+  --hc-bg: #151c27;
+  --hc-bg-hover: #18202c;
+  --hc-border: #232c3a;
+  --hc-text: #eef2f6;
+  --hc-muted: #8d98a8;
+  --hc-route: #a9b3c1;
+
+  position: relative;
+  background: var(--hc-bg);
+  border: 1px solid var(--hc-border);
+  border-radius: 12px;
+  overflow: hidden;
+  color: var(--hc-text);
+}
+
+/* status colors */
+.hc[data-status="starting"]    { --hc-c: #6cb8ec; }
+.hc[data-status="in_progress"] { --hc-c: #4fc283; }
+.hc[data-status="overdue"]     { --hc-c: #ef6b55; }
+
+/* left stripe */
+.hc::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--hc-c);
+}
+
+/* top row (whole row is the toggle) */
+.hc__top {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) minmax(0, 1.7fr) 176px 20px;
+  gap: 20px;
+  align-items: center;
+  padding: 20px 20px 20px 24px;
+  cursor: pointer;
+}
+.hc__top:hover:not(:disabled) { background: var(--hc-bg-hover); }
+.hc__top:disabled { cursor: default; }
+.hc__top:focus-visible { outline: 2px solid var(--hc-c); outline-offset: -2px; }
+
+.hc__badge { display: flex; flex-direction: column; line-height: 1.2; }
+.hc__badge-value { font-size: 20px; font-weight: 600; color: var(--hc-c); }
+.hc__badge-label { font-size: 14px; color: var(--hc-c); opacity: 0.8; }
+
+.hc__col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.hc__title {
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hc__muted { font-size: 14px; color: var(--hc-muted); }
+
+.hc__route {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  font-size: 14px;
+  color: var(--hc-route);
+}
+.hc__stop { display: inline-flex; align-items: center; gap: 6px; }
+.hc__arrow { color: #5d6878; }
+
+.hc__times {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--hc-muted);
+  white-space: nowrap;
+}
+.hc__times strong { font-weight: 500; color: var(--hc-text); }
+.hc__times strong.hc__due { color: var(--hc-c); }
+
+.hc__chev {
+  display: flex;
+  justify-content: center;
+  color: var(--hc-muted);
+  transition: transform 0.25s ease;
+}
+.hc.is-open .hc__chev { transform: rotate(180deg); }
+
+/* participants: the row grows from 0 to the height of the content, so the card opens and
+   closes smoothly whatever the number of people */
+.hc__panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.25s ease;
+}
+.hc.is-open .hc__panel { grid-template-rows: 1fr; }
+.hc__clip { min-height: 0; overflow: hidden; }
+.hc__participants {
+  border-top: 1px solid var(--hc-border);
+  background: #121923;
+  padding: 12px 24px 14px;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.hc__p-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 15px;
+}
+.hc__p-row + .hc__p-row { border-top: 1px solid #1c2430; }
+.hc__p-head {
+  font-size: 12px;
+  color: var(--hc-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.hc__phone { font-variant-numeric: tabular-nums; user-select: all; }
+
+/* the hiker's emergency contact, above the participants */
+.hc__emergency {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #1c2430;
+  font-size: 15px;
+}
+.hc__section-label {
+  font-size: 12px;
+  color: var(--hc-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.hc__no-party { margin: 8px 0 0; font-size: 14px; }
+
+.hc.is-open .hc__participants { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hc__panel,
+  .hc__participants,
+  .hc__chev { transition: none; }
+}
+
+/* mobile */
+@media (max-width: 720px) {
+  .hc__top {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "badge chev"
+      "hiker hiker"
+      "dest  dest"
+      "times times";
+    gap: 8px;
+  }
+  .hc__badge { grid-area: badge; flex-direction: row; align-items: baseline; gap: 6px; }
+  .hc__top > .hc__col:nth-of-type(2) { grid-area: hiker; }
+  .hc__top > .hc__col:nth-of-type(3) { grid-area: dest; }
+  .hc__times { grid-area: times; align-items: flex-start; }
+  .hc__chev { grid-area: chev; }
+  .hc__p-row { grid-template-columns: 1fr; gap: 2px; }
+  .hc__p-head { display: none; }
+}

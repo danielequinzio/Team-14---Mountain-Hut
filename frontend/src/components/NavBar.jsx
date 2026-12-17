@@ -1,18 +1,13 @@
 import React from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { ROLES, isStaff } from "../auth/roles";
+import LogoutButton from "./LogoutButton";
 import "../auth/auth.css";
 
 // Top bar for the logged-in area: links depend on the role.
 export default function NavBar() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-
-  async function handleLogout() {
-    await logout();
-    navigate("/");
-  }
+  const { user } = useAuth();
 
   return (
     <header className="au-nav">
@@ -44,9 +39,7 @@ export default function NavBar() {
                 <small>{user.role}</small>
               </span>
             </span>
-            <button type="button" className="au-btn au-btn--ghost" onClick={handleLogout}>
-              Log out
-            </button>
+            <LogoutButton className="au-btn au-btn--ghost" />
           </>
         ) : (
           <>
