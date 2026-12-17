@@ -13,7 +13,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy.dialects import sqlite
 
-from app.models import Hike, Notification, OverdueHikePublic, Point
+from app.models import Hike, Notification, OverdueHikePublic, PartyMember, Point
 from app.routers.hike import RETURNED_VISIBLE_HOURS, acknowledge_overdue_hike, get_overdue_hikes
 
 HUT_TIMEZONE = ZoneInfo("Europe/Rome")
@@ -79,6 +79,9 @@ def test_overdue_hike_has_hiker_contacts_delay_and_ordered_points():
             (11, Point(id=9, name="Sportinia", predefined=True)),
             (11, Point(id=8, name="Lago Nero", predefined=True)),
         ]),
+        ExecResult(all=[
+            PartyMember(id=1, hike_id=11, name="Marco", surname="Rossi", phone_number="+39 333 123 4567"),
+        ]),
     ])
 
     [result] = get_overdue_hikes(session, STAFF)
@@ -91,6 +94,9 @@ def test_overdue_hike_has_hiker_contacts_delay_and_ordered_points():
     assert result.missing_hours == 3
     assert result.description == "via Sportinia"
     assert [point.name for point in result.points] == ["Sportinia", "Lago Nero"]
+    assert [(member.name, member.surname, member.phone_number) for member in result.party_members] == [
+        ("Marco", "Rossi", "+39 333 123 4567"),
+    ]
 
 
 def test_points_go_to_their_own_hike_and_the_query_order_is_kept():
@@ -103,6 +109,7 @@ def test_points_go_to_their_own_hike_and_the_query_order_is_kept():
             (11, Point(id=8, name="Lago Nero", predefined=True)),
             (12, Point(id=7, name="Clotes", predefined=True)),
         ]),
+        ExecResult(all=[]),
     ])
 
     result = get_overdue_hikes(session, STAFF)
@@ -116,6 +123,7 @@ def test_points_go_to_their_own_hike_and_the_query_order_is_kept():
 def test_overdue_hike_without_points_has_an_empty_route():
     session = FakeSession([
         ExecResult(all=[(overdue_hike(11, 7, 12), hiker("anna.rossi", None), 2, False)]),
+        ExecResult(all=[]),
         ExecResult(all=[]),
     ])
 
@@ -131,6 +139,7 @@ def test_returned_hiker_is_sent_with_arrived_true():
     session = FakeSession([
         ExecResult(all=[(hike, hiker("anna.rossi", None), 4, False)]),
         ExecResult(all=[]),
+        ExecResult(all=[]),
     ])
 
     [result] = get_overdue_hikes(session, STAFF)
@@ -144,6 +153,7 @@ def test_notified_is_sent_as_a_boolean(notified):
     session = FakeSession([
         ExecResult(all=[(overdue_hike(11, 7, 12), hiker("anna.rossi", None), 3, notified)]),
         ExecResult(all=[]),
+        ExecResult(all=[]),
     ])
 
     [result] = get_overdue_hikes(session, STAFF)
@@ -155,7 +165,7 @@ def test_no_overdue_hike_gives_an_empty_list_without_loading_points():
     session = FakeSession([ExecResult(all=[])])
 
     assert get_overdue_hikes(session, STAFF) == []
-    assert len(session.queries) == 1  # _points_of doesn't query the db for no hikes
+    assert len(session.queries) == 1  # related hike data isn't queried when there are no hikes
 
 
 # ---------- Tests: query ----------

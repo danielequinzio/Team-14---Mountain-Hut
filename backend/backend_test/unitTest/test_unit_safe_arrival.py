@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi import HTTPException
 
-from app.models import CurrentUser, Hike, Point, Roles, User
+from app.models import CurrentUser, Hike, PartyMember, Point, Roles, User
 import app.routers.hike as hike_router
 from app.routers.hike import set_safe_arrival
 from app.services.notification import send_hike_arrived
@@ -66,16 +66,22 @@ def test_marks_the_hike_as_arrived(mock_session, hiker, hike, tasks):
     assert (result.id, result.hiker_id, result.arrived) == (HIKE_ID, hiker.id, True)
 
 
-def test_returns_the_points_of_the_hike(mock_session, hiker, hike, tasks):
-    mock_session.exec.return_value.first.return_value = hike
-    mock_session.exec.return_value.all.return_value = [
+def test_returns_the_points_and_the_party_of_the_hike(mock_session, hiker, hike, tasks):
+    # one result per query, in the order the route runs them: hike, alerts reset, points, party members
+    found, reset, points, party = MagicMock(), MagicMock(), MagicMock(), MagicMock()
+    reset.rowcount = 0  # never overdue: no email
+    found.first.return_value = hike
+    points.all.return_value = [
         (HIKE_ID, Point(id=2, name="Colle Bourget", predefined=True)),
         (HIKE_ID, Point(id=1, name="Rifugio Sportinia", predefined=True)),
     ]
+    party.all.return_value = [PartyMember(id=1, hike_id=HIKE_ID, name="Marco", surname="Verdi")]
+    mock_session.exec.side_effect = [found, reset, points, party]
 
     result = set_safe_arrival(HIKE_ID, mock_session, hiker, tasks)
 
     assert [point.name for point in result.points] == ["Colle Bourget", "Rifugio Sportinia"]
+    assert [(m.name, m.surname) for m in result.party_members] == [("Marco", "Verdi")]
 
 
 def test_looks_only_among_the_hikers_own_hikes(mock_session, hiker, hike, tasks):

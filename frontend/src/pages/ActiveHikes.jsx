@@ -1,15 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
+import { ROLES } from "../auth/roles";
+import HikeCard from "../components/HikeCard";
 import NavBar from "../components/NavBar";
 import { listActiveHikes } from "../staff/hikesApi";
-import {
-  DUE_SOON_MINUTES,
-  formatDuration,
-  formatMoment,
-  minutesToStart,
-  returnStatus,
-  sortByReturn,
-} from "../staff/hikeUtils";
+import { formatMoment, minutesToStart, returnStatus, sortByReturn } from "../staff/hikeUtils";
 import { formatTime } from "../staff/slotUtils";
 import "../auth/auth.css";
 import "../staff/staff.css";
@@ -22,6 +18,8 @@ const CLOCK_MS = 30_000; // "late by" and "back in" are recalculated every 30 se
 // can keep an eye on when they are expected back. A hike whose expected return has passed
 // is marked as late and shown first. The page is read-only.
 export default function ActiveHikes() {
+  const { user } = useAuth();
+  const isWarden = user?.role === ROLES.WARDEN; // only the warden sees the party and emergency details
   const [hikes, setHikes] = useState([]);
   const [status, setStatus] = useState("loading"); // loading | ready | error
   const [error, setError] = useState(null);
@@ -180,7 +178,9 @@ export default function ActiveHikes() {
 
                 <ul className="st-slots">
                   {sorted.map((hike) => (
-                    <HikeCard key={hike.id} hike={hike} now={now} />
+                    <li key={hike.id}>
+                      <HikeCard hike={toCardHike(hike)} now={now} canSeeDetails={isWarden} />
+                    </li>
                   ))}
                 </ul>
               </>
@@ -198,75 +198,25 @@ export default function ActiveHikes() {
   );
 }
 
-function HikeCard({ hike, now }) {
-  const toStart = minutesToStart(hike.start_time, now);
-  const upcoming = toStart > 0; // it starts in the next few minutes
-  const { late, minutes } = returnStatus(hike.expected_arrival, now);
-  const dueSoon = !late && minutes <= DUE_SOON_MINUTES;
+// A hike as the backend sends it -> the shape HikeCard expects. The route is the points the
+// hike goes through and then the destination, unless the last point already is the destination.
+function toCardHike(hike) {
+  const route = hike.points.map((point) => point.name);
+  if (route.at(-1) !== hike.destination_name) route.push(hike.destination_name);
 
-  let cardClass = "st-slot ah-hike";
-  if (upcoming) cardClass += " ah-hike--upcoming";
-  else if (late) cardClass += " ah-hike--late";
-
-  return (
-    <li className={cardClass}>
-      <div className="st-slot-head">
-        <div>
-          <h3 className="st-time">
-            {hike.hiker_name} {hike.hiker_surname}
-          </h3>
-          <p className="st-meta">{hike.hiker_username}</p>
-        </div>
-
-        {upcoming ? (
-          <span className="st-badge ah-badge--upcoming">Starts in {formatDuration(toStart)}</span>
-        ) : late ? (
-          <span className="ah-late">
-            <span aria-hidden="true">⚠</span> Late by {formatDuration(minutes)}
-          </span>
-        ) : (
-          <span className={dueSoon ? "st-badge st-badge--warn" : "st-badge st-badge--free"}>
-            {minutes === 0 ? "Due now" : `Back in about ${formatDuration(minutes)}`}
-          </span>
-        )}
-      </div>
-
-      <dl className="ah-details">
-        <div>
-          <dt>Destination</dt>
-          <dd>{hike.destination_name}</dd>
-        </div>
-        <div>
-          <dt>Hike</dt>
-          <dd>{hike.name}</dd>
-        </div>
-        <div className="ah-wide">
-          <dt>Route</dt>
-          <dd>{hike.description || <span className="ah-none">No route description</span>}</dd>
-        </div>
-        <div className="ah-wide">
-          <dt>Passing through</dt>
-          <dd>
-            {hike.points.length > 0 ? (
-              <ul className="ah-points">
-                {hike.points.map((point) => (
-                  <li key={point.id}>{point.name}</li>
-                ))}
-              </ul>
-            ) : (
-              <span className="ah-none">No intermediate points</span>
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>{upcoming ? "Leaves at" : "Left at"}</dt>
-          <dd>{formatMoment(hike.start_time, now)}</dd>
-        </div>
-        <div>
-          <dt>Expected back</dt>
-          <dd>{formatMoment(hike.expected_arrival, now)}</dd>
-        </div>
-      </dl>
-    </li>
-  );
+  return {
+    id: hike.id,
+    hiker: { name: `${hike.hiker_name} ${hike.hiker_surname}`, username: hike.hiker_username },
+    destination: hike.destination_name,
+    route,
+    departure_time: hike.start_time,
+    expected_return: hike.expected_arrival,
+    party_size: hike.party_size,
+    emergency_contact: hike.emergency_contact ?? null,
+    participants: (hike.party_members ?? []).map((member) => ({
+      id: member.id,
+      name: `${member.name} ${member.surname}`,
+      phone: member.phone_number,
+    })),
+  };
 }
