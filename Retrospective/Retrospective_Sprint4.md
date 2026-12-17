@@ -52,10 +52,8 @@ sections:
 
 $$
 \frac{\sum_i estimation_{task_i}}{\sum_i spent_{task_i}} - 1
- = -0.0031
+ = -0.0031 \rightarrow -0.31\\%
 $$ 
-
-Error ratio: -0.31%
 
 
 ## QUALITY MEASURES
