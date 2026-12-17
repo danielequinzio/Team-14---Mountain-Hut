@@ -4,7 +4,9 @@
 //                          name, destination_name, description,
 //                          start_time, expected_arrival,   (UTC, e.g. "2026-12-04T17:47:44Z")
 //                          arrived, suggested,
-//                          points: [{ id, name, predefined }] }]
+//                          points: [{ id, name, predefined }],
+//                          party_size,   (null when the hiker did not declare it)
+//                          party_members: [{ id, name, surname, phone_number }] }]
 //                      the hikes that have started (or start in the next 5 minutes) and
 //                      whose hiker has not confirmed the arrival yet, the earliest
 //                      expected return first
