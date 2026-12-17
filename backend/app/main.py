@@ -28,6 +28,7 @@ from app.models import (
 from app.routers import auth, availability, menu, slot, booking, hike, tables, user, point
 from app.config import CORS_ORIGINS, DATA_SEED, OVERDUE_SEED
 from app.services.auth import hash_password
+from app.services.booking_update_notifier import BookingUpdateMiddleware  # MH-14
 from app.services.hike import LAST_ALERT_HOURS, check_overdue_hikes
 
 # `fastapi run` only sets up uvicorn's loggers: without this, the INFO lines of the app's
@@ -673,6 +674,8 @@ def seeding(session: Session): # pragma: no cover
 
 
 app = FastAPI(lifespan=lifespan)
+
+app.add_middleware(BookingUpdateMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
