@@ -51,7 +51,7 @@ export default function OverdueAlerts() {
       }
     }
 
-    load();
+    void load();
     const reload = setInterval(load, RELOAD_MS);
     return () => {
       cancelled = true;
