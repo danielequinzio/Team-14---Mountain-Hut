@@ -122,6 +122,24 @@
 }
 .hc__phone { font-variant-numeric: tabular-nums; user-select: all; }
 
+/* the hiker's emergency contact, above the participants */
+.hc__emergency {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #1c2430;
+  font-size: 15px;
+}
+.hc__section-label {
+  font-size: 12px;
+  color: var(--hc-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.hc__no-party { margin: 8px 0 0; font-size: 14px; }
+
 .hc.is-open .hc__participants { opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {

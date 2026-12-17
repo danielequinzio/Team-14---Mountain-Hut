@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
+import { ROLES } from "../auth/roles";
 import HikeCard from "../components/HikeCard";
 import NavBar from "../components/NavBar";
 import { listActiveHikes } from "../staff/hikesApi";
@@ -16,6 +18,8 @@ const CLOCK_MS = 30_000; // "late by" and "back in" are recalculated every 30 se
 // can keep an eye on when they are expected back. A hike whose expected return has passed
 // is marked as late and shown first. The page is read-only.
 export default function ActiveHikes() {
+  const { user } = useAuth();
+  const isWarden = user?.role === ROLES.WARDEN; // only the warden sees the party and emergency details
   const [hikes, setHikes] = useState([]);
   const [status, setStatus] = useState("loading"); // loading | ready | error
   const [error, setError] = useState(null);
@@ -175,7 +179,7 @@ export default function ActiveHikes() {
                 <ul className="st-slots">
                   {sorted.map((hike) => (
                     <li key={hike.id}>
-                      <HikeCard hike={toCardHike(hike)} now={now} />
+                      <HikeCard hike={toCardHike(hike)} now={now} canSeeDetails={isWarden} />
                     </li>
                   ))}
                 </ul>
@@ -208,6 +212,7 @@ function toCardHike(hike) {
     departure_time: hike.start_time,
     expected_return: hike.expected_arrival,
     party_size: hike.party_size,
+    emergency_contact: hike.emergency_contact ?? null,
     participants: (hike.party_members ?? []).map((member) => ({
       id: member.id,
       name: `${member.name} ${member.surname}`,

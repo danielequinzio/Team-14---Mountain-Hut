@@ -12,20 +12,22 @@ import "./HikeCard.css";
     expected_return,                  // ISO
     status?,                          // "starting" | "in_progress" | "overdue" (computed if missing)
     party_size?,                      // people in the party, null when the hiker did not say
-    participants?: [{ id, name, phone? }]  // the people hiking with the hiker
+    participants?: [{ id, name, phone? }], // the people hiking with the hiker
+    emergency_contact?,               // who to call for the hiker, null when not available
   }
   now: the page's clock in ms, so every card and the page agree on who is late
+  canSeeDetails: only the warden can open the card to see the emergency contact and the party
 */
-export default function HikeCard({ hike, now }) {
+export default function HikeCard({ hike, now, canSeeDetails = false }) {
   const [open, setOpen] = useState(false);
 
   const status = hike.status ?? computeStatus(hike, now);
   const badge = badgeFor(hike, status, now);
   const participants = hike.participants ?? [];
   const hasParticipants = participants.length > 0;
-  const panelId = `hike-${hike.id}-participants`;
+  const panelId = `hike-${hike.id}-details`;
 
-  const toggle = () => hasParticipants && setOpen((o) => !o);
+  const toggle = () => canSeeDetails && setOpen((o) => !o);
 
   return (
     <article className={`hc${open ? " is-open" : ""}`} data-status={status}>
@@ -33,9 +35,9 @@ export default function HikeCard({ hike, now }) {
         type="button"
         className="hc__top"
         onClick={toggle}
-        aria-expanded={hasParticipants ? open : undefined}
-        aria-controls={hasParticipants ? panelId : undefined}
-        disabled={!hasParticipants}
+        aria-expanded={canSeeDetails ? open : undefined}
+        aria-controls={canSeeDetails ? panelId : undefined}
+        disabled={!canSeeDetails}
       >
         <span className="hc__badge">
           <span className="hc__badge-value">{badge.value}</span>
@@ -70,7 +72,7 @@ export default function HikeCard({ hike, now }) {
         </span>
 
         <span className="hc__chev" aria-hidden="true">
-          {hasParticipants && (
+          {canSeeDetails && (
             <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M3 5.5l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -80,20 +82,35 @@ export default function HikeCard({ hike, now }) {
 
       {/* always in the page, so it can slide both ways; inert while closed: the keyboard and
           the screen readers skip it */}
-      {hasParticipants && (
+      {canSeeDetails && (
         <div id={panelId} className="hc__panel" inert={!open}>
           <div className="hc__clip">
             <div className="hc__participants">
-              <div className="hc__p-row hc__p-head">
-                <span>Participant</span>
-                <span>Phone</span>
+              <div className="hc__emergency">
+                <span className="hc__section-label">Emergency contact</span>
+                {hike.emergency_contact ? (
+                  <span className="hc__phone">{hike.emergency_contact}</span>
+                ) : (
+                  <span className="hc__muted">Not available</span>
+                )}
               </div>
-              {participants.map((p) => (
-                <div key={p.id ?? p.name} className="hc__p-row">
-                  <span>{p.name}</span>
-                  <span className="hc__phone">{p.phone ?? "—"}</span>
-                </div>
-              ))}
+
+              {hasParticipants ? (
+                <>
+                  <div className="hc__p-row hc__p-head">
+                    <span>Participant</span>
+                    <span>Phone</span>
+                  </div>
+                  {participants.map((p) => (
+                    <div key={p.id ?? p.name} className="hc__p-row">
+                      <span>{p.name}</span>
+                      <span className="hc__phone">{p.phone ?? "—"}</span>
+                    </div>
+                  ))}
+                </>
+              ) : (
+                <p className="hc__muted hc__no-party">No other participants listed.</p>
+              )}
             </div>
           </div>
         </div>
