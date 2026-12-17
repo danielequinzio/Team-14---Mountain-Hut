@@ -1,7 +1,7 @@
 {
 	"info": {
 		"name": "Mountain Hut - E2E overdue hikes",
-		"description": "End-to-end scenario for MH-24 (overdue hikes), the staff list of hikes whose hiker is late (GET /hike/overdue), run against the real running server.\n\nThe staff and the hikers Anna and Paolo come from the seed. Start the server on a seeded db WITH the overdue seed: every sample hiker then has a hike that should have ended 5 hours ago. For example, from the backend folder:\n\n    DATABASE_URL=sqlite:////tmp/mh_e2e.db SEED_DATA=true OVERDUE_SEED=true fastapi dev app/main.py\n\nThen run the collection in order with the Collection Runner or:\n\n    newman run MH_E2E_overdue_hikes.postman_collection.json\n\nWho can see the list: nobody who is not logged in (401), not a hiker (403), the employee and the warden (200).\nThe alerts are created by a job that runs every minute (a hike is overdue after 2 hours of delay), so the run waits for them: up to about a minute (it takes less when the server has been up for a while).\nIt then checks what the warden needs to call for help (the hiker, the mobile number, the emergency contact, the route, the party, the delay), the order (the most late first) and that the employee sees the same list.\nLast, Anna confirms that she is back safe (POST /hike/{id}/safeArrival): her hike stays in the list as a solved emergency, after the hikers still missing, and Paolo cannot confirm it for her.\n\nThe collection changes the sample hike of Anna (it is marked as arrived), so use a fresh db for every run.\nChange `baseUrl` in the collection variables if the server is not on localhost:8000.",
+		"description": "End-to-end scenario for MH-24 (overdue hikes), the staff list of hikes whose hiker is late (GET /hike/overdue), run against the real running server.\n\nThe staff and the hikers Anna and Paolo come from the seed. Start the server on a seeded db WITH the overdue seed: every sample hiker then has a hike that should have ended 5 hours ago. For example, from the backend folder:\n\n    DATABASE_URL=sqlite:////tmp/mh_e2e.db SEED_DATA=true OVERDUE_SEED=true fastapi dev app/main.py\n\nThen run the collection in order with the Collection Runner or:\n\n    newman run MH_E2E_overdue_hikes.postman_collection.json\n\nWho can see the list: nobody who is not logged in (401), not a hiker (403), the employee and the warden (200).\nThe alerts are created by a job that runs every minute (a hike is overdue after 2 hours of delay), so the run waits for them: up to about a minute (it takes less when the server has been up for a while).\nIt then checks what the warden needs to call for help (the hiker, the mobile number, the emergency contact, the route, the party, the delay), the order (the hikers who arrived first, then the most late first) and that the employee sees the same list.\nLast, Anna confirms that she is back safe (POST /hike/{id}/safeArrival): her hike stays in the list as a solved emergency, before the hikers still missing, and Paolo cannot confirm it for her.\n\nThe collection changes the sample hike of Anna (it is marked as arrived), so use a fresh db for every run.\nChange `baseUrl` in the collection variables if the server is not on localhost:8000.",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"item": [
@@ -515,9 +515,9 @@
 									"    });",
 									"});",
 									"",
-									"pm.test(\"The hikers still missing come first, the most late first\", () => {",
+									"pm.test(\"The hikers who arrived come first, then the missing ones, the most late first\", () => {",
 									"    const flags = list.map((hike) => hike.arrived);",
-									"    pm.expect(flags).to.eql([...flags].sort((a, b) => Number(a) - Number(b)));",
+									"    pm.expect(flags).to.eql([...flags].sort((a, b) => Number(b) - Number(a)));",
 									"    const missing = list.filter((hike) => !hike.arrived).map((hike) => hike.missing_hours);",
 									"    pm.expect(missing).to.eql([...missing].sort((a, b) => b - a));",
 									"});",
@@ -754,7 +754,7 @@
 					}
 				},
 				{
-					"name": "4. Anna's hike stays in the list as a solved emergency, after the missing hikers",
+					"name": "4. Anna's hike stays in the list as a solved emergency, before the missing hikers",
 					"event": [
 						{
 							"listen": "test",
@@ -775,16 +775,16 @@
 									"    pm.expect(hike.missing_hours).to.be.within(2, 6);",
 									"});",
 									"",
-									"pm.test(\"Paolo is still missing and is listed before Anna\", () => {",
+									"pm.test(\"Paolo is still missing and is listed after Anna\", () => {",
 									"    const ids = list.map((item) => item.id);",
 									"    const paolo = list.find((item) => item.id === paoloId);",
 									"    pm.expect(paolo.arrived).to.eql(false);",
-									"    pm.expect(ids.indexOf(paoloId)).to.be.below(ids.indexOf(annaId));",
+									"    pm.expect(ids.indexOf(annaId)).to.be.below(ids.indexOf(paoloId));",
 									"});",
 									"",
-									"pm.test(\"Every hike still missing is listed before every arrived one\", () => {",
+									"pm.test(\"Every arrived hike is listed before every hike still missing\", () => {",
 									"    const flags = list.map((item) => item.arrived);",
-									"    pm.expect(flags).to.eql([...flags].sort((a, b) => Number(a) - Number(b)));",
+									"    pm.expect(flags).to.eql([...flags].sort((a, b) => Number(b) - Number(a)));",
 									"});"
 								]
 							}

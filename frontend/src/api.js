@@ -779,3 +779,13 @@ export function markHikeSafeArrival(hikeId) {
     method: "POST",
   });
 }
+
+// GET /hike/overdue: the hikes with an overdue alert, most late first (warden and employee).
+export function getNotification() {
+  return request("/hike/overdue");
+}
+
+// POST /hike/{id}/overdue/ack: "Got it" on the popup, marks the hike's notifications as seen.
+export function acknowledgeNotification(hikeId) {
+  return request(`/hike/${encodeURIComponent(hikeId)}/overdue/ack`, { method: "POST" });
+}
