@@ -36,7 +36,7 @@ sections:
 | #24                                | 11      | 5      | 10h        | 10h 35m      |
 | #25                                | 8       | 3      | 6h 30m     | 5h 50m       |
 
-- Hours per task per person (average, standard deviation):
+- Hours per task <span style="color:red">per person</span> (average, standard deviation):
 
 |        Member         |   Mean            |  StDev           |
 |-----------------------|-------------------|------------------|
@@ -49,6 +49,7 @@ sections:
 
 
 - Total task estimation error ratio:
+
 $$
 \frac{\sum_i estimation_{task_i}}{\sum_i spent_{task_i}} - 1
  = -0.0031 \rightarrow -0.31\%
