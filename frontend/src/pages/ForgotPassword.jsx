@@ -72,7 +72,6 @@ export default function ForgotPassword() {
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               error={emailError}
-              autoFocus
             />
             <button
               type="submit"

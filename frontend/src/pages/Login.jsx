@@ -109,7 +109,6 @@ export default function Login() {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           error={fieldErrors.email}
-          autoFocus
         />
 
         <PasswordField
@@ -218,7 +217,6 @@ function ChangePasswordStep({ temporaryPassword }) {
             value={current}
             onChange={(event) => setCurrent(event.target.value)}
             error={fieldErrors.current}
-            autoFocus
           />
         )}
 
@@ -230,7 +228,6 @@ function ChangePasswordStep({ temporaryPassword }) {
           onChange={(event) => setNewPassword(event.target.value)}
           error={fieldErrors.newPassword}
           hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}
-          autoFocus={!askCurrent}
         />
 
         <PasswordField
