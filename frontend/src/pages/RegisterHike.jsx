@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import NavBar from "../components/NavBar";
 import PartyFields from "../components/PartyFields";
 import { emptyParty, partyPayload, validateParty } from "../components/partyUtils";
 import "./RegisterHike.css";
@@ -172,17 +173,7 @@ export default function RegisterHike() {
 
   return (
     <div className="app-shell hike-page">
-      <header className="topbar">
-        <Link to="/" className="brand hike-brand" aria-label="Rifugio Alpe Serena home">
-          <div className="brand-mark">R</div>
-          <span><strong>RIFUGIO ALPE SERENA</strong><span>Western Alps · Piedmont</span></span>
-        </Link>
-        <nav className="hike-nav" aria-label="Hiker navigation">
-          <Link to="/booking">Booking</Link>
-          <Link to="/my-bookings">My bookings</Link>
-          <Link to="/my-hikes" aria-current="page">My hikes</Link>
-        </nav>
-      </header>
+      <NavBar />
 
       <main className="main-content hike-content">
         <div className="intro hike-intro">
