@@ -107,3 +107,122 @@
   position:relative;
   z-index:1;
 }
+
+/* Current-to-new timeslot direction indicator */
+.cb-time-comparison{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  align-items:center;
+  gap:18px;
+}
+.cb-time-arrow{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:42px;
+  height:42px;
+  border:1px solid rgba(231,185,106,.42);
+  border-radius:50%;
+  background:rgba(231,185,106,.09);
+  color:#e7b96a;
+  font-size:25px;
+  font-weight:700;
+  line-height:1;
+}
+@media(max-width:540px){
+  .cb-time-comparison{
+    grid-template-columns:minmax(0,1fr);
+    justify-items:stretch;
+    gap:10px;
+  }
+  .cb-time-arrow{
+    justify-self:center;
+    transform:rotate(90deg);
+    width:36px;
+    height:36px;
+  }
+}
+
+
+/* Center the timeslot comparison with equal-width cards and a dedicated
+   middle column for the direction arrow. */
+.cb-time-comparison {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr);
+  align-items: center;
+  justify-items: stretch;
+  gap: 20px;
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto 16px;
+}
+
+.cb-time-comparison > .cb-time-summary {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.cb-time-comparison > .cb-time-summary > div {
+  height: 100%;
+}
+
+.cb-time-comparison > .cb-time-arrow {
+  grid-column: 2;
+  justify-self: center;
+  align-self: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  transform: none;
+  z-index: 1;
+}
+
+@media (max-width: 540px) {
+  .cb-time-comparison {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    max-width: none;
+  }
+
+  .cb-time-comparison > .cb-time-arrow {
+    grid-column: 1;
+    justify-self: center;
+    transform: rotate(90deg);
+    width: 36px;
+    height: 36px;
+  }
+}
+
+
+/* Align the date and slot controls directly beneath their corresponding
+   current/new timeslot cards. The middle track reserves the arrow's space. */
+.cb-time-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr);
+  gap: 10px;
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.cb-time-fields > .cb-field:first-child {
+  grid-column: 3;
+}
+
+.cb-time-fields > .cb-field:nth-child(2) {
+  grid-column: 3;
+}
+
+@media (max-width: 540px) {
+  .cb-time-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    max-width: none;
+  }
+
+  .cb-time-fields > .cb-field:first-child,
+  .cb-time-fields > .cb-field:nth-child(2) {
+    grid-column: 1;
+  }
+}

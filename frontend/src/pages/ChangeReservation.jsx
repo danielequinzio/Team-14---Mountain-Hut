@@ -29,7 +29,7 @@ function hutDateTime(value) {
 function normaliseRequirements(items) {
   return (Array.isArray(items) ? items : []).map((item) => {
     const description = String(item.description ?? "");
-    const match = description.match(/^(\d+)\s+(?:person|people)\s*[—-]\s*/i);
+    const match = /^(\d+)\s+(?:person|people)\s*[—-]\s*/i.exec(description);
     return {
       people: match ? Number(match[1]) : 1,
       allergies: Boolean(item.allergies),
@@ -145,8 +145,11 @@ export default function ChangeBooking() {
         number: physical.number ?? item.table_id,
         location: physical.location || "",
         capacity: Number(physical.capacity ?? physical.seats ?? (Number(item.seats_free) + Number(item.seats_booked))),
+        // Slot totals include this booking's existing allocation. Keep that
+        // portion separate so the UI can recalculate the live draft totals.
         occupied: Number(item.seats_booked || 0),
         free: Number(item.seats_free || 0),
+        currentBookingSeats: Number(currentBookingSeats),
         availableToThisBooking: Number(item.seats_free || 0) + Number(currentBookingSeats),
       };
     }).sort((a, b) => Number(a.number) - Number(b.number));
@@ -260,7 +263,7 @@ export default function ChangeBooking() {
     setSavingSection("time"); setSectionError("time", ""); setSectionMessage("time", "");
     try {
       await updateStaffBooking(booking.id, { date: selected.date, time: selected.time || selected.start });
-      navigate(`/staff/change-booking/${booking.id}?slotId=${selected.id}`, { replace: true });
+      void navigate(`/staff/change-booking/${booking.id}?slotId=${selected.id}`, { replace: true });
       setEditing((current) => ({ ...current, time: false }));
     } catch (error) {
       setSectionError("time", error.message || "Could not move this reservation.");
@@ -338,7 +341,7 @@ export default function ChangeBooking() {
       if (!guestId) return;
       const element = document.elementFromPoint(event.clientX, event.clientY);
       const dropTarget = element?.closest?.("[data-table-drop-id]");
-      if (dropTarget) moveGuest(guestId, dropTarget.getAttribute("data-table-drop-id"));
+      if (dropTarget) moveGuest(guestId, dropTarget.dataset.tableDropId);
       clearGuestDrag();
     };
     const handlePointerCancel = () => clearGuestDrag();
@@ -418,7 +421,7 @@ export default function ChangeBooking() {
             </div>
             {editing.details && <p className="cb-requirement-count">{requirementPeople} of {Number(detailsDraft.partySize) || 0} guests covered by requirements.</p>}
             {errors.details && <p className="cb-feedback cb-feedback--error" role="alert">{errors.details}</p>}
-            {messages.details && <p className="cb-feedback cb-feedback--success" role="status">{messages.details}</p>}
+            {messages.details && <output className="cb-feedback cb-feedback--success">{messages.details}</output>}
             {editing.details && <div className="cb-actions"><button type="button" className="au-btn au-btn--ghost" onClick={discardDetails} disabled={savingSection === "details"}>Cancel</button><button type="button" className="au-btn au-btn--primary" onClick={saveDetails} disabled={!detailsChanged || savingSection === "details"}>{savingSection === "details" ? "Saving…" : "Save changes"}</button></div>}
           </section>
         )}
@@ -429,7 +432,12 @@ export default function ChangeBooking() {
             <div className="cb-table-grid">
               {tableCards.map((table) => {
                 const guests = tableDraft.filter((guest) => String(guest.tableId) === String(table.id));
-                const occupiedPercent = table.capacity > 0 ? Math.min(100, (table.occupied / table.capacity) * 100) : 0;
+                // Reflect the unsaved drag-and-drop draft immediately. Other
+                // bookings remain fixed; only this reservation's seat count moves.
+                const otherBookingsBooked = Math.max(0, table.occupied - table.currentBookingSeats);
+                const displayedBooked = otherBookingsBooked + guests.length;
+                const displayedFree = Math.max(0, table.capacity - displayedBooked);
+                const occupiedPercent = table.capacity > 0 ? Math.min(100, (displayedBooked / table.capacity) * 100) : 0;
                 return <article
                   className={`cb-table${editing.tables ? " is-editing" : ""}${editing.tables && draggedGuest ? " is-drop-ready" : ""}`}
                   key={table.id}
@@ -438,9 +446,9 @@ export default function ChangeBooking() {
                   onDrop={(event) => dropGuestOnTable(table.id, event)}
                 >
                   <div className="cb-table-head"><div><strong>Table {table.number}</strong>{table.location && <span>{table.location}</span>}</div></div>
-                  <div className="cb-table-capacity" aria-label={`${table.occupied} of ${table.capacity} seats occupied; ${table.free} free`}>
+                  <div className="cb-table-capacity" aria-label={`${displayedBooked} of ${table.capacity} seats occupied; ${displayedFree} free`}>
                     <div className="cb-table-bar"><span style={{ width: `${occupiedPercent}%` }} /></div>
-                    <div className="cb-capacity-labels"><span>{table.occupied} / {table.capacity} seats booked</span><span>{table.free} free</span></div>
+                    <div className="cb-capacity-labels"><span>{displayedBooked} / {table.capacity} seats booked</span><span>{displayedFree} free</span></div>
                   </div>
                   <div className="cb-guests" aria-label={`Guests assigned to table ${table.number}`}>
                     {guests.map((guest) => <div
@@ -461,7 +469,7 @@ export default function ChangeBooking() {
               })}
             </div>
             {errors.tables && <p className="cb-feedback cb-feedback--error" role="alert">{errors.tables}</p>}
-            {messages.tables && <p className="cb-feedback cb-feedback--success" role="status">{messages.tables}</p>}
+            {messages.tables && <output className="cb-feedback cb-feedback--success">{messages.tables}</output>}
             {editing.tables && <div className="cb-actions"><button type="button" className="au-btn au-btn--ghost" onClick={discardTables} disabled={savingSection === "tables"}>Cancel</button><button type="button" className="au-btn au-btn--primary" onClick={saveTables} disabled={!tableChanged || savingSection === "tables"}>{savingSection === "tables" ? "Saving…" : "Save changes"}</button></div>}
           </section>
         )}
@@ -475,6 +483,7 @@ export default function ChangeBooking() {
                   <div className="cb-time-summary cb-time-summary--current">
                     <div><span>Current timeslot</span><strong>{displayDate(currentDate.date)}</strong><strong>{currentDate.time} – {currentEnd.time}</strong></div>
                   </div>
+                  <div className="cb-time-arrow" aria-hidden="true">→</div>
                   <div className="cb-time-summary cb-time-summary--new">
                     <div><span>New timeslot</span><strong>{timeDraft.date ? displayDate(timeDraft.date) : "Select a date"}</strong><strong>{selectedNewSlot ? `${selectedNewSlot.start} – ${selectedNewSlot.end}` : "Select a timeslot"}</strong></div>
                   </div>
@@ -489,14 +498,14 @@ export default function ChangeBooking() {
                 {(slotsLoading || (!slotsLoading && timeDraft.date && (!hasTimeslotsForDate || !hasSuitableTimeslot))) && (
                   <div className="cb-time-availability" aria-live="polite">
                     {slotsLoading && <p className="cb-muted">Checking capacity…</p>}
-                    {!slotsLoading && timeDraft.date && !hasTimeslotsForDate && <p className="cb-feedback cb-feedback--info" role="status">There are no timeslots scheduled for this date. Please choose another date.</p>}
-                    {!slotsLoading && hasTimeslotsForDate && !hasSuitableTimeslot && <p className="cb-feedback cb-feedback--info" role="status">All timeslots on this date are full or do not have enough available seats for this party ({booking.party_size} guests). Please choose another date.</p>}
+                    {!slotsLoading && timeDraft.date && !hasTimeslotsForDate && <output className="cb-feedback cb-feedback--info">There are no timeslots scheduled for this date. Please choose another date.</output>}
+                    {!slotsLoading && hasTimeslotsForDate && !hasSuitableTimeslot && <output className="cb-feedback cb-feedback--info">All timeslots on this date are full or do not have enough available seats for this party ({booking.party_size} guests). Please choose another date.</output>}
                   </div>
                 )}
               </>
             )}
             {errors.time && <p className="cb-feedback cb-feedback--error" role="alert">{errors.time}</p>}
-            {messages.time && <p className="cb-feedback cb-feedback--success" role="status">{messages.time}</p>}
+            {messages.time && <output className="cb-feedback cb-feedback--success">{messages.time}</output>}
             {editing.time && <div className="cb-actions"><button type="button" className="au-btn au-btn--ghost" onClick={discardTime} disabled={savingSection === "time"}>Cancel</button><button type="button" className="au-btn au-btn--primary" onClick={saveTime} disabled={!timeChanged || !timeDraft.slotId || !selectedNewSlot || Number(selectedNewSlot.seatsAvailable) < Number(booking.party_size) || savingSection === "time"}>{savingSection === "time" ? "Saving…" : "Save changes"}</button></div>}
           </section>
         )}
