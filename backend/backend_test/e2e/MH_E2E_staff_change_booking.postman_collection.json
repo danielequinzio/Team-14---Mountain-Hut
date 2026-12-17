@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Mountain Hut - E2E staff change booking",
-    "description": "End-to-end scenario for MH-13 (the staff rearrange the bookings of a slot), run against the real running server:\n\n- GET /booking/slot/{slot_id}: the bookings of a slot\n- PATCH /booking/staff/{booking_id}: change slot, party size and requirements\n- PATCH /booking/{booking_id}/tables: move the party to other tables\n\nIt also covers three refusals of PATCH /booking/{booking_id} (the hiker's change) that MH_E2E_change_booking does not check. After the changes and after the refusals it reads the bookings and the seats of the slot again.\n\nStart the server on a freshly seeded db, from the backend folder, for example:\n\n    DATABASE_URL=sqlite:////tmp/mh_e2e.db SEED_DATA=true fastapi dev app/main.py\n\nThen run the collection in order with the Collection Runner or:\n\n    newman run MH_E2E_staff_change_booking.postman_collection.json\n\nEvery run creates its own slots and hikers, so it can be repeated on the same db. The slots use the seeded tables 1 (4 seats), 3 (6 seats) and 6 (2 seats), and the staff are the seeded warden (luca.bonetti@rifugio.example) and employee (giulia.ferrero@rifugio.example).\nNot checked here: the emails (Postman cannot read the mailbox) and the 500 answers for inconsistent data, which cannot be created through the API.",
+    "description": "End-to-end scenario for MH-13 (the staff rearrange the bookings of a slot), run against the real running server:\n\n- GET /booking/slot/{slot_id}: the bookings of a slot\n- PATCH /booking/staff/{booking_id}: change slot, party size and requirements\n- PATCH /booking/{booking_id}/tables: move the party to other tables\n\nIt also covers three refusals of PATCH /booking/{booking_id} (the hiker's change) that MH_E2E_change_booking does not check. After the changes and after the refusals it reads the bookings and the seats of the slot again.\n\nStart the server on a freshly seeded db, from the backend folder, for example:\n\n    DATABASE_URL=sqlite:////tmp/mh_e2e.db SEED_DATA=true fastapi dev app/main.py\n\nThen run the collection in order with the Collection Runner or:\n\n    newman run MH_E2E_staff_change_booking.postman_collection.json\n\nEvery run creates its own slots and hikers, so it can be repeated on the same db. The slots use the seeded tables 1 (4 seats), 3 (6 seats) and 6 (2 seats), and the staff are the seeded warden (wardermh14@gmail.com) and employee (giulia.ferrero@rifugio.example).\nNot checked here: the emails (Postman cannot read the mailbox) and the 500 answers for inconsistent data, which cannot be created through the API.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -261,7 +261,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"luca.bonetti@rifugio.example\",\n  \"password\": \"warden\"\n}"
+              "raw": "{\n  \"email\": \"wardermh14@gmail.com\",\n  \"password\": \"warden\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/login",
@@ -1814,7 +1814,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"luca.bonetti@rifugio.example\",\n  \"password\": \"warden\"\n}"
+              "raw": "{\n  \"email\": \"wardermh14@gmail.com\",\n  \"password\": \"warden\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/login",
@@ -5227,7 +5227,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"luca.bonetti@rifugio.example\",\n  \"password\": \"warden\"\n}"
+              "raw": "{\n  \"email\": \"wardermh14@gmail.com\",\n  \"password\": \"warden\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/login",
@@ -7016,7 +7016,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"luca.bonetti@rifugio.example\",\n  \"password\": \"warden\"\n}"
+              "raw": "{\n  \"email\": \"wardermh14@gmail.com\",\n  \"password\": \"warden\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/login",
