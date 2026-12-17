@@ -68,6 +68,7 @@ class Notification(SQLModel, table=True):
     hike_id: int = Field(foreign_key="hike.id")
     missing_hours: int
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    # a staff member pressed "Got it" on the popup: saw the hike overdue, or arrived after the alert
     notified: bool = False
 
 
@@ -233,3 +234,4 @@ class OverdueHikePublic(ActiveHikePublic):
     hiker_mobile_number: str
     emergency_contact: str | None = None
     missing_hours: int  # the delay of the latest notification sent: 2 to 6 hours
+    notified: bool = False  # every notification of the hike was seen: a new one (one hour later) is not

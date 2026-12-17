@@ -1,7 +1,7 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlmodel import col, func, select, delete
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from sqlmodel import col, func, select, update, delete
 
 from datetime import datetime, timedelta, timezone
 
@@ -29,7 +29,9 @@ from app.models import (
 )
 from app.models.hike import HUT_TIMEZONE
 from app.services.auth import require_role
+from app.services.hike import warden_emails
 from app.services.http import no_cache
+from app.services.notification import ArrivalAlert, send_hike_arrived
 from app.services.user import EmployeeOrWarden
 
 router = APIRouter(prefix="/hike", tags=["hike"])
@@ -305,16 +307,34 @@ def set_safe_arrival(
     hike_id: int,
     session: SessionDep,
     user: Annotated[CurrentUser, Depends(require_role(Roles.HIKER))],
+    background_tasks: BackgroundTasks,
 ):
     # only the hiker's own hike: someone else's (or a popular one, with no hiker) looks like a missing one
     hike = session.exec(select(Hike).where(Hike.id == hike_id, Hike.hiker_id == user.id)).first()
     if hike is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Hike not found")
 
-    hike.arrived = True
-    session.add(hike)
-    session.commit()  # a single update: no transaction block needed
+    with transaction(session):  # the hike and its alerts together, or neither
+        hike.arrived = True
+        session.add(hike)
+        # an overdue hike: its alerts become unseen again, so the staff popup is forced to be shown as the hiker arrived
+        reset = session.exec(update(Notification).where(Notification.hike_id == hike_id).values(notified=False))
+        was_overdue = reset.rowcount > 0  # the wardens got an overdue email: tell them it is over
     session.refresh(hike)
+
+    if was_overdue:
+        hiker = session.get(User, user.id)
+        # after the commit, as a background task: a failed email must not undo the arrival
+        background_tasks.add_task(send_hike_arrived, warden_emails(session), ArrivalAlert(
+            hike_id=hike_id,
+            hike_name=hike.name,
+            destination_name=hike.destination_name,
+            expected_arrival=hike.expected_arrival,
+            arrived_at=datetime.now(timezone.utc),
+            hiker_name=f"{hiker.name} {hiker.surname}" if hiker else None,
+            hiker_mobile=hiker.mobile_number if hiker else None,
+        ))
+
     return HikePublic(
         **hike.model_dump(),
         points=_points_of(session, [hike])[hike_id],
@@ -339,12 +359,17 @@ def get_overdue_hikes(session: SessionDep, user: EmployeeOrWarden):
    
     returned_since = datetime.now(timezone.utc) - timedelta(hours=RETURNED_VISIBLE_HOURS)
     latest = (
-        select(Notification.hike_id, func.max(Notification.missing_hours).label("missing_hours"))
+        select(
+            Notification.hike_id,
+            func.max(Notification.missing_hours).label("missing_hours"),
+            # true only when every notification was acknowledged: a newer one shows the popup again
+            func.min(Notification.notified).label("notified"),
+        )
         .group_by(Notification.hike_id)
         .subquery()
     )
     rows = session.exec(
-        select(Hike, User, latest.c.missing_hours)
+        select(Hike, User, latest.c.missing_hours, latest.c.notified)
         .join(User, User.id == Hike.hiker_id)
         .join(latest, latest.c.hike_id == Hike.id)
         .where(
@@ -352,10 +377,10 @@ def get_overdue_hikes(session: SessionDep, user: EmployeeOrWarden):
             # still missing, or arrived after the alert not long ago (emergency solved)
             (Hike.arrived == False) | (col(Hike.expected_arrival) > returned_since),  
         )
-        # the missing hikers first, the most late first
-        .order_by(col(Hike.arrived), latest.c.missing_hours.desc(), col(Hike.expected_arrival))
+        # the hikers who arrived (solved emergencies) first, then the missing ones; the most late first
+        .order_by(col(Hike.arrived).desc(), latest.c.missing_hours.desc(), col(Hike.expected_arrival))
     ).all()
-    hikes = [hike for hike, _, _ in rows]
+    hikes = [hike for hike, *_ in rows]
     points = _points_of(session, hikes)
     party_members = _party_members_of(session, hikes)
     return [
@@ -367,12 +392,13 @@ def get_overdue_hikes(session: SessionDep, user: EmployeeOrWarden):
             hiker_mobile_number=hiker.mobile_number,
             emergency_contact=hiker.emergency_contact,
             missing_hours=missing_hours,
+            notified=bool(notified),
             points=points[hike.id],
             party_members=party_members[hike.id],
         )
-        for hike, hiker, missing_hours in rows
+        for hike, hiker, missing_hours, notified in rows
     ]
-    
+
 
 def _hut_time(value: datetime) -> datetime:
     # sqlite gives the times back without offset: they are the hut's local time
@@ -407,3 +433,16 @@ def update_party(
         points=_points_of(session, [hike])[hike_id],
         party_members=_party_members_of(session, [hike])[hike_id],
     )
+
+
+@router.post("/{hike_id}/overdue/ack", status_code=status.HTTP_204_NO_CONTENT)
+def acknowledge_overdue_hike(hike_id: int, session: SessionDep, user: EmployeeOrWarden) -> None:
+    # "Got it" on the popup: the notifications sent so far are marked as seen. If the hiker is
+    # still missing an hour later, the job sends a new one and the popup shows up again
+    notifications = session.exec(select(Notification).where(Notification.hike_id == hike_id)).all()
+    if not notifications:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No overdue notification for this hike")
+    for notification in notifications:
+        notification.notified = True
+        session.add(notification)
+    session.commit()
