@@ -49,7 +49,7 @@ database with sample data on first start. Log in with the **email** and password
 
 | Role     | Email                          | Password   |
 |----------|--------------------------------|------------|
-| Warden   | luca.bonetti@rifugio.example   | `warden`   |
+| Warden   | wardermh14@gmail.com           | `warden`   |
 | Employee | giulia.ferrero@rifugio.example | `employee` |
 | Hiker    | anna.rossi@mail.example        | `hiker`    |
 | Hiker    | paolo.bianchi@mail.example     | `hiker`    |

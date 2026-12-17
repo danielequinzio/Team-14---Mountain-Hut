@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import NavBar from "../components/NavBar";
 import MenuText from "../components/MenuText";
 import SlotMenuField, { EMPTY_MENU_CHOICE } from "../components/SlotMenuField";
@@ -23,6 +23,7 @@ import "../staff/staff.css";
 // Staff page (employee and warden): the slots of one day and how many seats
 // each one has. It is read-only: slots and tables are created elsewhere.
 export default function StaffSlots() {
+  const navigate = useNavigate();
   const [day, setDay] = useState(null); // "YYYY-MM-DD", null until the first load
   const [slots, setSlots] = useState([]);
   const [status, setStatus] = useState("loading"); // loading | ready | error
@@ -257,7 +258,7 @@ export default function StaffSlots() {
 
             <ul className="st-slots">
               {slots.map((slot) => (
-                <SlotCard key={slot.id} slot={slot} onMenuChange={changeSlotMenu} menuSource={menuSource} />
+                <SlotCard key={slot.id} slot={slot} onMenuChange={changeSlotMenu} menuSource={menuSource} onShowBookings={() => navigate(`/staff/slots/${slot.id}/bookings`)} />
               ))}
             </ul>
           </>
@@ -267,7 +268,7 @@ export default function StaffSlots() {
   );
 }
 
-function SlotCard({ slot, onMenuChange, menuSource }) {
+function SlotCard({ slot, onMenuChange, menuSource, onShowBookings }) {
   const [open, setOpen] = useState(false);
   const panelId = `st-tables-${slot.id}`;
 
@@ -334,6 +335,8 @@ function SlotCard({ slot, onMenuChange, menuSource }) {
           >
             {open ? "Hide details" : "Show details"}
           </button>
+
+          <button type="button" className="st-toggle st-bookings-link" onClick={onShowBookings}>Show bookings</button>
 
           {open && (
             <ul className="st-tables" id={panelId}>

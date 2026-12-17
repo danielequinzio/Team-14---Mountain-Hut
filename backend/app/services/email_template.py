@@ -11,6 +11,7 @@ from a user (name, requirements) is escaped before it is put into the markup.
 
 from __future__ import annotations
 
+from datetime import datetime
 from html import escape
 from typing import TYPE_CHECKING
 

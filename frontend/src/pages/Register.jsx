@@ -161,7 +161,6 @@ export default function Register() {
             value={values.name}
             onChange={update("name")}
             error={fieldErrors.name}
-            autoFocus
           />
           <FormField
             label="Last name"

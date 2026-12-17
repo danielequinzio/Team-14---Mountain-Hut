@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import PartyFields from "../components/PartyFields";
+import { emptyParty, partyPayload, validateParty } from "../components/partyUtils";
 import "./RegisterHike.css";
 import {
   createCustomPoint,
@@ -26,6 +28,7 @@ export default function RegisterHike() {
   const [customPointName, setCustomPointName] = useState("");
   const [departure, setDeparture] = useState("");
   const [expectedReturn, setExpectedReturn] = useState("");
+  const [party, setParty] = useState(emptyParty);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -57,7 +60,7 @@ export default function RegisterHike() {
         if (active) setLoading(false);
       }
     }
-    loadOptions();
+    void loadOptions();
     return () => { active = false; };
   }, []);
 
@@ -127,11 +130,17 @@ export default function RegisterHike() {
       setError("Choose one of the available popular hikes.");
       return;
     }
+    const partyError = validateParty(party);
+    if (partyError) {
+      setError(partyError);
+      return;
+    }
 
     // The backend assumes naive datetime values are Europe/Rome local time.
     const schedule = {
       start_time: `${departure}:00`,
       expected_arrival: `${expectedReturn}:00`,
+      ...partyPayload(party),
     };
 
     setSubmitting(true);
@@ -158,6 +167,8 @@ export default function RegisterHike() {
 
   const selectedPopularPoints = selectedPopular?.points || [];
   const displayedPoints = mode === "popular" ? selectedPopularPoints : points;
+  const partyStep = mode === "custom" ? "03" : "02";
+  const scheduleStep = mode === "custom" ? "04" : "03";
 
   return (
     <div className="app-shell hike-page">
@@ -247,7 +258,15 @@ export default function RegisterHike() {
 
           <section className="panel hike-panel">
             <div className="panel-heading">
-              <div><span className="step">{mode === "custom" ? "03" : "02"}</span><h2>Departure and return</h2></div>
+              <div><span className="step">{partyStep}</span><h2>Your party</h2></div>
+              <span className="hint">Optional, you can add or change it until the hike starts</span>
+            </div>
+            <PartyFields party={party} onChange={setParty} disabled={submitting} />
+          </section>
+
+          <section className="panel hike-panel">
+            <div className="panel-heading">
+              <div><span className="step">{scheduleStep}</span><h2>Departure and return</h2></div>
               <span className="hint">All times are local to the hut (Europe/Rome)</span>
             </div>
             <div className="hike-fields-grid">

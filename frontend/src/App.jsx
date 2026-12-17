@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import Landing from "./pages/Landing";
 import Availability from "./pages/Availability";
 import Login from "./pages/Login";
+import Logout from "./pages/Logout";
 import Register from "./pages/Register";
 import Booking from "./pages/Booking";
 import MyBookings from "./pages/MyBookings";
@@ -21,13 +22,19 @@ import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import CancelBooking from "./pages/CancelBooking";
 import RegisterHike from "./pages/RegisterHike";
+import StaffSlotBookings from "./pages/StaffSlotBookings";
+import ChangeReservation from "./pages/ChangeReservation";
+import OverdueAlerts from "./components/OverdueAlerts";
 
 export default function App() {
   return (
+    <>
+    <OverdueAlerts />
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/availability" element={<Availability />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/logout" element={<Logout />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/register" element={<Register />} />
@@ -134,7 +141,24 @@ export default function App() {
           </RequireRole>
         }
       />
+      <Route
+        path="/staff/slots/:slotId/bookings"
+        element={
+          <RequireRole roles={STAFF_ROLES}>
+            <StaffSlotBookings />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/staff/change-booking/:bookingId"
+        element={
+          <RequireRole roles={STAFF_ROLES}>
+            <ChangeReservation />
+          </RequireRole>
+        }
+      />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   );
 }

@@ -31,7 +31,9 @@ from app.services.email_template import (
     render_account_html,
     render_cancellation_html,
     render_change_html,
+    render_hiker_returned_html,
     render_html,
+    render_overdue_hike_html,
     render_password_reset_html,
     render_update_html,  # MH-14
 )
@@ -489,3 +491,28 @@ def send_booking_update(update: ReservationUpdate) -> None:
         _send(message)
     except (smtplib.SMTPException, OSError, ValueError):  # ValueError: malformed address
         logger.exception("Update email %s not sent", update.reference)
+def send_hike_arrived(recipients: list[str], alert: ArrivalAlert) -> None:
+    # runs after the safe arrival is committed (background task): a failure here is only logged
+    if not recipients:
+        logger.warning("No warden with an email: arrival of hike #%d not sent", alert.hike_id)
+        return
+    if not SMTP_HOST:
+        logger.warning("SMTP_HOST not set: arrival of hike #%d not sent", alert.hike_id)
+        return
+
+    try:
+        message = compose_arrival_email(recipients, alert)
+        try:
+            message.add_alternative(render_hiker_returned_html(
+                hiker_name=alert.hiker_name or UNKNOWN_HIKER,
+                hike_name=alert.hike_name,
+                destination_name=alert.destination_name,
+                expected_arrival=alert.expected_arrival.astimezone(HUT_TIMEZONE),
+                arrived_at=alert.arrived_at.astimezone(HUT_TIMEZONE),
+            ), subtype="html")
+        except Exception:  # the design must never stop the plain-text email from being sent
+            logger.exception("HTML version of arrival of hike #%d not built: sending plain text only",
+                             alert.hike_id)
+        _send(message)
+    except (smtplib.SMTPException, OSError, ValueError):  # ValueError: malformed address
+        logger.exception("Arrival of hike #%d not sent", alert.hike_id)

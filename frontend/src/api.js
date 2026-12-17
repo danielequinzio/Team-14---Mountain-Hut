@@ -743,6 +743,8 @@ export function createHike({
   start_time,
   expected_arrival,
   point_ids = [],
+  party_size = null,
+  party_members = [],
 }) {
   return request("/hike", {
     method: "POST",
@@ -753,18 +755,37 @@ export function createHike({
       start_time,
       expected_arrival,
       point_ids,
+      party_size,
+      party_members,
     }),
   });
 }
 
-export function copyPopularHike({ hikeId, start_time, expected_arrival }) {
+export function copyPopularHike({
+  hikeId,
+  start_time,
+  expected_arrival,
+  party_size = null,
+  party_members = [],
+}) {
   return request("/hike/popular/copy", {
     method: "POST",
     body: JSON.stringify({
       hike_id: Number(hikeId),
       start_time,
       expected_arrival,
+      party_size,
+      party_members,
     }),
+  });
+}
+
+// PUT /hike/{id}/party (MH-23): the party of one of the logged-in hiker's hikes. It replaces
+// the old party (size and members together). Allowed only until the hike starts.
+export function updateHikeParty(hikeId, { party_size = null, party_members = [] }) {
+  return request(`/hike/${encodeURIComponent(hikeId)}/party`, {
+    method: "PUT",
+    body: JSON.stringify({ party_size, party_members }),
   });
 }
 
@@ -778,4 +799,57 @@ export function markHikeSafeArrival(hikeId) {
   return request(`/hike/${encodeURIComponent(hikeId)}/safeArrival`, {
     method: "POST",
   });
+}
+
+// ----------------------------------
+// MH-13: EMPLOYEE CHANGE RESERVATION
+// ----------------------------------
+
+// Staff-only booking overview for a selected slot.
+export function getStaffSlotBookings(slotId) {
+  return request(`/booking/slot/${encodeURIComponent(slotId)}`);
+}
+
+// Full slot detail includes the slot-table IDs and remaining seats needed by MH-13.
+export function getStaffSlotDetails(slotId) {
+  return request(`/slots/${encodeURIComponent(slotId)}`);
+}
+
+// Staff endpoint is deliberately separate from the hiker-owned PATCH /booking/{id}.
+// Send only the fields belonging to the section being saved.
+export function updateStaffBooking(bookingId, { date, time, partySize, requirements } = {}) {
+  const body = {};
+  if (date !== undefined && time !== undefined) {
+    body.date = date;
+    body.time = time;
+  }
+  if (partySize !== undefined) body.party_size = Number(partySize);
+  if (requirements !== undefined) {
+    body.requirements = requirements.map((item) => ({
+      allergies: Boolean(item.allergies),
+      description: item.description,
+    }));
+  }
+  return request(`/booking/staff/${encodeURIComponent(bookingId)}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+// Table reassignment is its own transaction and therefore has its own Save/Discard UI.
+export function updateStaffBookingTables(bookingId, assignments) {
+  return request(`/booking/${encodeURIComponent(bookingId)}/tables`, {
+    method: "PATCH",
+    body: JSON.stringify({ assignments }),
+  });
+}
+
+// GET /hike/overdue: the hikes with an overdue alert, most late first (warden and employee).
+export function getNotification() {
+  return request("/hike/overdue");
+}
+
+// POST /hike/{id}/overdue/ack: "Got it" on the popup, marks the hike's notifications as seen.
+export function acknowledgeNotification(hikeId) {
+  return request(`/hike/${encodeURIComponent(hikeId)}/overdue/ack`, { method: "POST" });
 }

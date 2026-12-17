@@ -19,11 +19,15 @@ from app.models.hike import (
     HikePublic,
     Notification,
     PartyMember,
+    PartyMemberCreate,
+    PartyMemberPublic,
+    PartyDetails,
     Point,
     PointCreate,
     PointPublic,
     PopularHikeCreate,
     PopularHikePublic,
+    OverdueHikePublic
 )
 from app.models.menu import Menu, MenuCreate, MenuPatch, PublicMenu, SlotMenuUpdate
 from app.models.slot import (
@@ -64,6 +68,7 @@ __all__ = [
     "Hike",
     "HikeCopy",
     "HikeCreate",
+    "PartyDetails",
     "HikePoint",
     "HikePublic",
     "Notification",
@@ -104,4 +109,5 @@ __all__ = [
     "RegisterRequestEmployee",
     "Guest",
     "HikerSearchResult",
+    "OverdueHikePublic"
 ]
