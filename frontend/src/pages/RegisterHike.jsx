@@ -57,7 +57,7 @@ export default function RegisterHike() {
         if (active) setLoading(false);
       }
     }
-    loadOptions();
+    void loadOptions();
     return () => { active = false; };
   }, []);
 
