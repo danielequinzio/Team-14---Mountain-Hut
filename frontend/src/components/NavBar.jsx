@@ -9,9 +9,12 @@ import "../auth/auth.css";
 export default function NavBar() {
   const { user } = useAuth();
   const { pathname, search } = useLocation();
-  // "My bookings" and "My hikes" are two views of the same page (/my-bookings)
-  const onMyBookings = pathname === "/my-bookings";
-  const onMyHikes = onMyBookings && new URLSearchParams(search).get("view") === "hikes";
+  // "My bookings" and "My hikes" are views of the same page (/my-bookings): the registered
+  // hikes and the travel log are "My hikes", the rest of /my-bookings (also /my-bookings/edit)
+  // is "My bookings"
+  const view = new URLSearchParams(search).get("view");
+  const onMyHikes = pathname === "/my-bookings" && (view === "hikes" || view === "travel-log");
+  const onMyBookings = (pathname === "/my-bookings" || pathname.startsWith("/my-bookings/")) && !onMyHikes;
 
   return (
     <header className="au-nav">
@@ -29,8 +32,8 @@ export default function NavBar() {
         {user?.role === ROLES.HIKER && (
           <Link
             to="/my-bookings"
-            className={onMyBookings && !onMyHikes ? "active" : undefined}
-            aria-current={onMyBookings && !onMyHikes ? "page" : undefined}
+            className={onMyBookings ? "active" : undefined}
+            aria-current={onMyBookings ? "page" : undefined}
           >
             My bookings
           </Link>
