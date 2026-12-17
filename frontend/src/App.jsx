@@ -21,6 +21,8 @@ import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import CancelBooking from "./pages/CancelBooking";
 import RegisterHike from "./pages/RegisterHike";
+import StaffSlotBookings from "./pages/StaffSlotBookings";
+import ChangeReservation from "./pages/ChangeReservation";
 
 export default function App() {
   return (
@@ -131,6 +133,22 @@ export default function App() {
         element={
           <RequireRole roles={STAFF_ROLES}>
             <ReserveForHiker />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/staff/slots/:slotId/bookings"
+        element={
+          <RequireRole roles={STAFF_ROLES}>
+            <StaffSlotBookings />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/staff/change-booking/:bookingId"
+        element={
+          <RequireRole roles={STAFF_ROLES}>
+            <ChangeReservation />
           </RequireRole>
         }
       />
