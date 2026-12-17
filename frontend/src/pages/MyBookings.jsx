@@ -448,7 +448,7 @@ export default function MyBookings() {
                               className="registered-hike-party-form"
                               onSubmit={(event) => {
                                 event.preventDefault();
-                                saveParty(hike);
+                                void saveParty(hike);
                               }}
                             >
                               <PartyFields party={partyDraft} onChange={setPartyDraft} disabled={partySaving} />
