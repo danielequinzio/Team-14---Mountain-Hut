@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import { checkAvailability, getAvailability } from "../api";
 import { useAuth } from "../auth/AuthContext";
 import MenuText from "../components/MenuText";
+import NavBar from "../components/NavBar";
 import { isHiker, isStaff } from "../auth/roles";
 import { hut } from "../content/hutInfo";
 import "./landing.css"; // header and the .lp-btn styles
@@ -54,7 +55,7 @@ function friendlyError(message) {
 
 export default function Availability() {
   const location = useLocation();
-  const { user, loading: authLoading, logout } = useAuth();
+  const { user, loading: authLoading } = useAuth();
 
   // Coming back from login or register, the page opens with the date, time and
   // party size the visitor had chosen (?date=2026-11-25&time=19:00:00&party=4)
@@ -213,6 +214,8 @@ export default function Availability() {
 
   return (
     <div className="lp">
+      {/* logged in (staff): the same bar as every other page */}
+      {user ? <NavBar /> : (
       <header className="lp-nav">
         <Link to="/" className="lp-brand" aria-label={`${hut.name} home`}>
           <span className="lp-brand-mark">▲</span>
@@ -223,17 +226,6 @@ export default function Availability() {
         </Link>
 
         <div className="lp-nav-actions">
-          {!authLoading && user && (
-            <>
-              <span className="lp-user">
-                <strong>{user.username}</strong>
-                <small>{user.role}</small>
-              </span>
-              <button type="button" className="lp-btn lp-btn--ghost" onClick={logout}>
-                Log out
-              </button>
-            </>
-          )}
           {!authLoading && !user && (
             <>
               <Link to="/login" state={{ from: returnPath }} className="lp-btn lp-btn--ghost">
@@ -246,6 +238,7 @@ export default function Availability() {
           )}
         </div>
       </header>
+      )}
 
       <main className="av-page">
         <header className="av-head">

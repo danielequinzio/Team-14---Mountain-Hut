@@ -1,18 +1,20 @@
 import React from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { ROLES, isStaff } from "../auth/roles";
+import LogoutButton from "./LogoutButton";
 import "../auth/auth.css";
 
-// Top bar for the logged-in area: links depend on the role.
+// The one top bar of the whole site: links depend on the role.
 export default function NavBar() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-
-  async function handleLogout() {
-    await logout();
-    navigate("/");
-  }
+  const { user } = useAuth();
+  const { pathname, search } = useLocation();
+  // "My bookings" and "My hikes" are views of the same page (/my-bookings): the registered
+  // hikes and the travel log are "My hikes", the rest of /my-bookings (also /my-bookings/edit)
+  // is "My bookings"
+  const view = new URLSearchParams(search).get("view");
+  const onMyHikes = pathname === "/my-bookings" && (view === "hikes" || view === "travel-log");
+  const onMyBookings = (pathname === "/my-bookings" || pathname.startsWith("/my-bookings/")) && !onMyHikes;
 
   return (
     <header className="au-nav">
@@ -27,7 +29,25 @@ export default function NavBar() {
       <nav className="au-links" aria-label="Main">
         <NavLink to="/">Home</NavLink>
         {user?.role === ROLES.HIKER && <NavLink to="/booking">Book a table</NavLink>}
-        {user?.role === ROLES.HIKER && <NavLink to="/my-bookings">My bookings</NavLink>}
+        {user?.role === ROLES.HIKER && (
+          <Link
+            to="/my-bookings"
+            className={onMyBookings ? "active" : undefined}
+            aria-current={onMyBookings ? "page" : undefined}
+          >
+            My bookings
+          </Link>
+        )}
+        {user?.role === ROLES.HIKER && (
+          <Link
+            to="/my-bookings?view=hikes"
+            className={onMyHikes ? "active" : undefined}
+            aria-current={onMyHikes ? "page" : undefined}
+          >
+            My hikes
+          </Link>
+        )}
+        {user?.role === ROLES.HIKER && <NavLink to="/register-hike">Register hike</NavLink>}
         {isStaff(user) && <NavLink to="/staff/slots">Slots</NavLink>}
         {isStaff(user) && <NavLink to="/staff/active-hikes">Active hikes</NavLink>}
       </nav>
@@ -44,9 +64,7 @@ export default function NavBar() {
                 <small>{user.role}</small>
               </span>
             </span>
-            <button type="button" className="au-btn au-btn--ghost" onClick={handleLogout}>
-              Log out
-            </button>
+            <LogoutButton className="au-btn au-btn--ghost" />
           </>
         ) : (
           <>

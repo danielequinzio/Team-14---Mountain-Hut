@@ -1,0 +1,906 @@
+{
+	"info": {
+		"name": "Mountain Hut - E2E overdue hikes",
+		"description": "End-to-end scenario for MH-24 (overdue hikes), the staff list of hikes whose hiker is late (GET /hike/overdue), run against the real running server.\n\nThe staff and the hikers Anna and Paolo come from the seed. Start the server on a seeded db WITH the overdue seed: every sample hiker then has a hike that should have ended 5 hours ago. For example, from the backend folder:\n\n    DATABASE_URL=sqlite:////tmp/mh_e2e.db SEED_DATA=true OVERDUE_SEED=true fastapi dev app/main.py\n\nThen run the collection in order with the Collection Runner or:\n\n    newman run MH_E2E_overdue_hikes.postman_collection.json\n\nWho can see the list: nobody who is not logged in (401), not a hiker (403), the employee and the warden (200).\nThe alerts are created by a job that runs every minute (a hike is overdue after 2 hours of delay), so the run waits for them: up to about a minute (it takes less when the server has been up for a while).\nIt then checks what the warden needs to call for help (the hiker, the mobile number, the emergency contact, the route, the party, the delay), the order (the hikers who arrived first, then the most late first) and that the employee sees the same list.\nLast, Anna confirms that she is back safe (POST /hike/{id}/safeArrival): her hike stays in the list as a solved emergency, before the hikers still missing, and Paolo cannot confirm it for her.\n\nThe collection changes the sample hike of Anna (it is marked as arrived), so use a fresh db for every run.\nChange `baseUrl` in the collection variables if the server is not on localhost:8000.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "01 - Who can see the overdue hikes",
+			"item": [
+				{
+					"name": "1. Nobody is logged in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"The server answers\", () => {",
+									"    pm.expect(pm.response.code).to.be.below(500);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/logout",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"logout"
+							]
+						}
+					}
+				},
+				{
+					"name": "2. Not logged in: the list is refused",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 401\", () => {",
+									"    pm.response.to.have.status(401);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/overdue",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"overdue"
+							]
+						}
+					}
+				},
+				{
+					"name": "3. Anna (a hiker) logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"anna.rossi@mail.example\",\n  \"password\": \"hiker\"\n}"
+						}
+					}
+				},
+				{
+					"name": "4. A hiker is not allowed to see the list",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 403\", () => {",
+									"    pm.response.to.have.status(403);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/overdue",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"overdue"
+							]
+						}
+					}
+				},
+				{
+					"name": "5. The employee logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"giulia.ferrero@rifugio.example\",\n  \"password\": \"employee\"\n}"
+						}
+					}
+				},
+				{
+					"name": "6. The employee can see the list",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"The answer is a list\", () => {",
+									"    pm.expect(pm.response.json()).to.be.an(\"array\");",
+									"});",
+									"",
+									"pm.test(\"The list is never cached (the staff page polls it)\", () => {",
+									"    pm.expect(pm.response.headers.get(\"Cache-Control\")).to.match(/no-store|no-cache/);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/overdue",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"overdue"
+							]
+						}
+					}
+				},
+				{
+					"name": "7. The warden logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"wardermh14@gmail.com\",\n  \"password\": \"warden\"\n}"
+						}
+					}
+				},
+				{
+					"name": "8. The warden can see the list",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"The answer is a list\", () => {",
+									"    pm.expect(pm.response.json()).to.be.an(\"array\");",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/overdue",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"overdue"
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "02 - The alerts are created",
+			"description": "The server is started with OVERDUE_SEED=true: every sample hiker has a hike that should have ended 5 hours ago. The notifications are created by a job that runs every minute, so the request is repeated (every 3 seconds, at most 30 times) until they exist.",
+			"item": [
+				{
+					"name": "1. The warden logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"wardermh14@gmail.com\",\n  \"password\": \"warden\"\n}"
+						}
+					}
+				},
+				{
+					"name": "2. Wait until the late hikes are listed",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// the job that creates the alerts runs every minute: from the second try, wait 3 seconds before asking again",
+									"if (Number(pm.collectionVariables.get(\"tries\") || 0) > 0) {",
+									"    setTimeout(function () {}, 3000);",
+									"}"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const MAX_TRIES = 30;  // 30 x 3 seconds: more than the minute the job needs",
+									"const tries = Number(pm.collectionVariables.get(\"tries\") || 0);",
+									"const list = pm.response.json();",
+									"const seeded = list.filter((hike) => [\"anna.rossi\", \"paolo.bianchi\"].includes(hike.hiker_username));",
+									"if (seeded.length < 2 && tries < MAX_TRIES) {",
+									"    pm.collectionVariables.set(\"tries\", tries + 1);",
+									"    // newer newman: pm.execution.setNextRequest, older: postman.setNextRequest",
+									"    if (pm.execution && pm.execution.setNextRequest) {",
+									"        pm.execution.setNextRequest(pm.info.requestName);",
+									"    } else {",
+									"        postman.setNextRequest(pm.info.requestName);",
+									"    }",
+									"} else {",
+									"    pm.collectionVariables.set(\"tries\", 0);",
+									"    pm.test(\"Status is 200\", () => {",
+									"        pm.response.to.have.status(200);",
+									"    });",
+									"    pm.test(\"The late hikes of the two sample hikers are listed (the alerts were created)\", () => {",
+									"        pm.expect(seeded.map((hike) => hike.hiker_username)).to.have.members([\"anna.rossi\", \"paolo.bianchi\"]);",
+									"    });",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/overdue",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"overdue"
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "03 - The warden and the employee watch the late hikes",
+			"item": [
+				{
+					"name": "1. The warden logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"wardermh14@gmail.com\",\n  \"password\": \"warden\"\n}"
+						}
+					}
+				},
+				{
+					"name": "2. The late hikes are listed with everything the warden needs",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const v = (name) => pm.collectionVariables.get(name);",
+									"const set = (name, value) => pm.collectionVariables.set(name, value);",
+									"const list = pm.response.json();",
+									"const seeded = list.filter((hike) => [\"anna.rossi\", \"paolo.bianchi\"].includes(hike.hiker_username));",
+									"",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Each sample hiker has a late hike in the list\", () => {",
+									"    pm.expect(seeded.map((hike) => hike.hiker_username)).to.have.members([\"anna.rossi\", \"paolo.bianchi\"]);",
+									"});",
+									"",
+									"pm.test(\"Each hike has the details the warden needs to call for help\", () => {",
+									"    seeded.forEach((hike) => {",
+									"        pm.expect(hike.hiker_name).to.be.a(\"string\").that.is.not.empty;",
+									"        pm.expect(hike.hiker_surname).to.be.a(\"string\").that.is.not.empty;",
+									"        pm.expect(hike.hiker_mobile_number).to.be.a(\"string\").that.is.not.empty;",
+									"        pm.expect(hike.emergency_contact).to.be.a(\"string\").that.is.not.empty;",
+									"        pm.expect(hike.name).to.be.a(\"string\").that.is.not.empty;",
+									"        pm.expect(hike.destination_name).to.be.a(\"string\").that.is.not.empty;",
+									"    });",
+									"});",
+									"",
+									"pm.test(\"Anna and Paolo have their own contacts\", () => {",
+									"    const byUser = (username) => seeded.find((hike) => hike.hiker_username === username);",
+									"    pm.expect(byUser(\"anna.rossi\").hiker_mobile_number).to.eql(\"+39 333 345 6789\");",
+									"    pm.expect(byUser(\"anna.rossi\").emergency_contact).to.eql(\"+39 333 876 5432 - Elena Rossi\");",
+									"    pm.expect(byUser(\"paolo.bianchi\").hiker_mobile_number).to.eql(\"+39 333 456 7890\");",
+									"    pm.expect(byUser(\"paolo.bianchi\").emergency_contact).to.eql(\"+39 333 654 3210 - Chiara Bianchi\");",
+									"});",
+									"",
+									"pm.test(\"The hikes are late, not arrived and are the hikers' own (not suggested)\", () => {",
+									"    seeded.forEach((hike) => {",
+									"        pm.expect(hike.arrived).to.eql(false);",
+									"        pm.expect(hike.suggested).to.eql(false);",
+									"        pm.expect(Date.parse(hike.expected_arrival)).to.be.below(Date.now() - 2 * 3600 * 1000);",
+									"        pm.expect(Date.parse(hike.start_time)).to.be.below(Date.parse(hike.expected_arrival));",
+									"    });",
+									"});",
+									"",
+									"pm.test(\"The delay is between 2 and 6 hours (5 for the sample hikes)\", () => {",
+									"    list.forEach((hike) => {",
+									"        pm.expect(hike.missing_hours).to.be.a(\"number\").within(2, 6);",
+									"    });",
+									"    seeded.forEach((hike) => pm.expect(hike.missing_hours).to.eql(5));",
+									"});",
+									"",
+									"pm.test(\"The route and the party are part of the answer\", () => {",
+									"    seeded.forEach((hike) => {",
+									"        pm.expect(hike.points).to.be.an(\"array\").that.is.not.empty;",
+									"        hike.points.forEach((point) => pm.expect(point.name).to.be.a(\"string\").that.is.not.empty);",
+									"        pm.expect(hike).to.have.property(\"party_size\");",
+									"        pm.expect(hike.party_members).to.be.an(\"array\");",
+									"    });",
+									"});",
+									"",
+									"pm.test(\"The hikers who arrived come first, then the missing ones, the most late first\", () => {",
+									"    const flags = list.map((hike) => hike.arrived);",
+									"    pm.expect(flags).to.eql([...flags].sort((a, b) => Number(b) - Number(a)));",
+									"    const missing = list.filter((hike) => !hike.arrived).map((hike) => hike.missing_hours);",
+									"    pm.expect(missing).to.eql([...missing].sort((a, b) => b - a));",
+									"});",
+									"",
+									"pm.test(\"No hike is listed twice\", () => {",
+									"    const ids = list.map((hike) => hike.id);",
+									"    pm.expect(new Set(ids).size).to.eql(ids.length);",
+									"});",
+									"",
+									"const annaHike = seeded.find((hike) => hike.hiker_username === \"anna.rossi\");",
+									"const paoloHike = seeded.find((hike) => hike.hiker_username === \"paolo.bianchi\");",
+									"set(\"annaHikeId\", annaHike.id);",
+									"set(\"paoloHikeId\", paoloHike.id);",
+									"set(\"idsBefore\", JSON.stringify(list.map((hike) => hike.id)));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/overdue",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"overdue"
+							]
+						}
+					}
+				},
+				{
+					"name": "3. The employee logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"giulia.ferrero@rifugio.example\",\n  \"password\": \"employee\"\n}"
+						}
+					}
+				},
+				{
+					"name": "4. The employee sees the same hikes",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const list = pm.response.json();",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"pm.test(\"The employee sees the same hikes as the warden\", () => {",
+									"    pm.expect(list.map((hike) => hike.id)).to.eql(JSON.parse(pm.collectionVariables.get(\"idsBefore\")));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/overdue",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"overdue"
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "04 - A hiker comes back: the emergency is solved",
+			"item": [
+				{
+					"name": "1. Anna logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"anna.rossi@mail.example\",\n  \"password\": \"hiker\"\n}"
+						}
+					}
+				},
+				{
+					"name": "2. Anna confirms that she is back safe",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"The hike is marked as arrived\", () => {",
+									"    const hike = pm.response.json();",
+									"    pm.expect(hike.id).to.eql(Number(pm.collectionVariables.get(\"annaHikeId\")));",
+									"    pm.expect(hike.arrived).to.eql(true);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/{{annaHikeId}}/safeArrival",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"{{annaHikeId}}",
+								"safeArrival"
+							]
+						}
+					}
+				},
+				{
+					"name": "3. The warden logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"wardermh14@gmail.com\",\n  \"password\": \"warden\"\n}"
+						}
+					}
+				},
+				{
+					"name": "4. Anna's hike stays in the list as a solved emergency, before the missing hikers",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const list = pm.response.json();",
+									"const annaId = Number(pm.collectionVariables.get(\"annaHikeId\"));",
+									"const paoloId = Number(pm.collectionVariables.get(\"paoloHikeId\"));",
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Anna's hike is still listed, now arrived\", () => {",
+									"    const hike = list.find((item) => item.id === annaId);",
+									"    pm.expect(hike).to.not.equal(undefined);",
+									"    pm.expect(hike.arrived).to.eql(true);",
+									"    pm.expect(hike.missing_hours).to.be.within(2, 6);",
+									"});",
+									"",
+									"pm.test(\"Paolo is still missing and is listed after Anna\", () => {",
+									"    const ids = list.map((item) => item.id);",
+									"    const paolo = list.find((item) => item.id === paoloId);",
+									"    pm.expect(paolo.arrived).to.eql(false);",
+									"    pm.expect(ids.indexOf(annaId)).to.be.below(ids.indexOf(paoloId));",
+									"});",
+									"",
+									"pm.test(\"Every arrived hike is listed before every hike still missing\", () => {",
+									"    const flags = list.map((item) => item.arrived);",
+									"    pm.expect(flags).to.eql([...flags].sort((a, b) => Number(b) - Number(a)));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/overdue",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"overdue"
+							]
+						}
+					}
+				},
+				{
+					"name": "5. Paolo logs in",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Session cookie is set\", () => {",
+									"    pm.expect(pm.cookies.get(\"session\")).to.be.a(\"string\").that.is.not.empty;",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"paolo.bianchi@mail.example\",\n  \"password\": \"hiker\"\n}"
+						}
+					}
+				},
+				{
+					"name": "6. Paolo cannot confirm the arrival of Anna's hike",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 404\", () => {",
+									"    pm.response.to.have.status(404);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/hike/{{annaHikeId}}/safeArrival",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"hike",
+								"{{annaHikeId}}",
+								"safeArrival"
+							]
+						}
+					}
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8000"
+		},
+		{
+			"key": "tries",
+			"value": ""
+		},
+		{
+			"key": "annaHikeId",
+			"value": ""
+		},
+		{
+			"key": "paoloHikeId",
+			"value": ""
+		},
+		{
+			"key": "idsBefore",
+			"value": ""
+		}
+	]
+}

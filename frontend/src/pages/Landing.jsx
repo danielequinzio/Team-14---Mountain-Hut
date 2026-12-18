@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { isStaff, isHiker } from "../auth/roles";
 import { hut } from "../content/hutInfo";
+import NavBar from "../components/NavBar";
 import "./landing.css";
 
 function MountainRidge() {
@@ -30,7 +31,7 @@ function MountainRidge() {
 }
 
 export default function Landing() {
-  const { user, loading, logout } = useAuth();
+  const { user, loading } = useAuth();
 
   // The employee and the warden manage the slots; everyone else books a table.
   // Without this, staff would have no link back to their page from the home page.
@@ -46,6 +47,8 @@ export default function Landing() {
 
   return (
     <div className="lp">
+      {/* logged in: the same bar as every other page; logged out: the landing bar with the page sections */}
+      {!loading && user ? <NavBar /> : (
       <header className="lp-nav">
         <Link to="/" className="lp-brand" aria-label={`${hut.name} home`}>
           <span className="lp-brand-mark">▲</span>
@@ -63,21 +66,6 @@ export default function Landing() {
         </nav>
 
         <div className="lp-nav-actions">
-          {!loading && user && (
-            <>
-              <span className="lp-user lp-hide-small">
-                <strong>{user.username}</strong>
-                <small>{user.role}</small>
-              </span>
-              <button
-                type="button"
-                className="lp-btn lp-btn--ghost lp-hide-small"
-                onClick={logout}
-              >
-                Log out
-              </button>
-            </>
-          )}
           {!loading && !user && (
             <>
               <Link to="/login" className="lp-btn lp-btn--ghost lp-hide-small">
@@ -93,6 +81,7 @@ export default function Landing() {
           )}
         </div>
       </header>
+      )}
 
       <main>
         <section className="lp-hero">

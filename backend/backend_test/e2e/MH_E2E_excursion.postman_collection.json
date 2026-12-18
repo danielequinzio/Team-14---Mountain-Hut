@@ -78,7 +78,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Mario\",\n  \"surname\": \"Verdi\",\n  \"email\": \"{{email}}\",\n  \"mobile_number\": \"+39 23231341\",\n  \"notes\": \"\",\n  \"emergency_contact\": \"\",\n  \"password\": \"{{password}}\"\n}"
+              "raw": "{\n  \"name\": \"Mario\",\n  \"surname\": \"Verdi\",\n  \"email\": \"{{email}}\",\n  \"mobile_number\": \"+39 23231341\",\n  \"notes\": \"\",\n  \"emergency_contact\": \"+39 333 999 0000\",\n  \"password\": \"{{password}}\"\n}"
             }
           }
         },
@@ -354,7 +354,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Mario\",\n  \"surname\": \"Verdi\",\n  \"email\": \"{{safeEmail}}\",\n  \"mobile_number\": \"+39 23231341\",\n  \"notes\": \"\",\n  \"emergency_contact\": \"\",\n  \"password\": \"{{password}}\"\n}"
+              "raw": "{\n  \"name\": \"Mario\",\n  \"surname\": \"Verdi\",\n  \"email\": \"{{safeEmail}}\",\n  \"mobile_number\": \"+39 23231341\",\n  \"notes\": \"\",\n  \"emergency_contact\": \"+39 333 999 0000\",\n  \"password\": \"{{password}}\"\n}"
             }
           }
         },
@@ -509,7 +509,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Luca\",\n  \"surname\": \"Bianchi\",\n  \"email\": \"{{otherEmail}}\",\n  \"mobile_number\": \"+39 23231341\",\n  \"notes\": \"\",\n  \"emergency_contact\": \"\",\n  \"password\": \"{{password}}\"\n}"
+              "raw": "{\n  \"name\": \"Luca\",\n  \"surname\": \"Bianchi\",\n  \"email\": \"{{otherEmail}}\",\n  \"mobile_number\": \"+39 23231341\",\n  \"notes\": \"\",\n  \"emergency_contact\": \"+39 333 999 0000\",\n  \"password\": \"{{password}}\"\n}"
             }
           }
         },

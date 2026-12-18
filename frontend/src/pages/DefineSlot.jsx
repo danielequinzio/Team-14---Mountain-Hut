@@ -421,7 +421,7 @@ export default function DefineSlot() {
           <SlotMenuField value={menuChoice} onChange={setMenuChoice} menus={menus} onReload={loadMenus} disabled={saving} />
         </section>
         {error&&<div className="slot-alert error" role="alert">{error}</div>}
-        {success&&<div className="slot-alert success" role="status">{success}</div>}
+        {success&&<output className="slot-alert success">{success}</output>}
         <footer className="slot-footer">
           <div>
             <small>NEW TIME SLOT</small>
@@ -446,12 +446,7 @@ export default function DefineSlot() {
       </main>
 
       {addOpen && (
-        <div
-          className="slot-backdrop"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setAddOpen(false);
-          }}
-        >
+        <div className="slot-backdrop">
           <section className="slot-modal">
             <button
               type="button"
@@ -467,7 +462,6 @@ export default function DefineSlot() {
               <label>
                 Table number
                 <input
-                  autoFocus
                   type="number"
                   min="1"
                   step="1"
@@ -515,12 +509,7 @@ export default function DefineSlot() {
       )}
 
       {copyOpen && (
-        <div
-          className="slot-backdrop"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setCopyOpen(false);
-          }}
-        >
+        <div className="slot-backdrop">
           <section className="slot-modal copy-modal">
             <button
               type="button"

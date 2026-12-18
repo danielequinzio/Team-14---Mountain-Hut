@@ -138,3 +138,5 @@ DATABASE_URL=sqlite:////tmp/mh_e2e.db SEED_DATA=true fastapi dev app/main.py
 3. the email is not registered: the employee adds a temporary guest without email (`/registerGuest`) and books.
 
 It also checks the refusals along the way (no login, badly formed or duplicate email, double booking, a hiker calling the staff endpoints).
+
+`MH_E2E_staff_change_booking.postman_collection.json` covers the staff rearranging the bookings of a slot: seeing them (`GET /booking/slot/{id}`), changing slot, party size and requirements (`PATCH /booking/staff/{id}`) and moving a party to other tables (`PATCH /booking/{id}/tables`). After the changes and the refusals it reads the bookings and the seats of the slot again. It creates its own slots and hikers, so it can be repeated on the same db.

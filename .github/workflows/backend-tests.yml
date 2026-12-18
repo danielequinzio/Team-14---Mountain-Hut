@@ -54,10 +54,10 @@ jobs:
       run:
         working-directory: backend
     env:
-      # a fresh db for this run, without the sample data: the collections create what they need                                                                                                  
-        DATABASE_URL: sqlite:///e2e.db                                                                                                                                                                   
-        SEED_DATA: "true"
-
+      # a fresh db for this run, without the sample data: the collections create what they need
+      DATABASE_URL: sqlite:///e2e.db
+      SEED_DATA: "true"
+      OVERDUE_SEED: "true"
     steps:
       - uses: actions/checkout@v4
 

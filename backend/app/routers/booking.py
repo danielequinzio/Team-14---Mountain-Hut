@@ -22,10 +22,13 @@ from app.services.booking import (
     _hut_time,
     assign_tables,
     booking_response,
+    change_booking_for_staff,
     ensure_change_allowed,
     find_slot,
     get_user,
+    reassign_booking_table_assignments,
     release_tables,
+    list_slot_bookings,
 )
 
 from app.services.user import EmployeeOrWarden
@@ -35,7 +38,7 @@ from app.services.notification import (
     send_booking_confirmation,
     send_booking_cancellation,
 )
-from app.models.booking import BookingDetails, BookingTable
+from app.models.booking import BookingDetails, BookingTable, BookingTableReassignment, SlotBooking
 from app.models.booking_requirement import BookingRequirementCreate
 
 router = APIRouter(prefix="/booking", tags=["booking"])
@@ -125,6 +128,15 @@ def create_booking_for_hiker(
 #         select(Booking).where(Booking.user_id == db_user.id).order_by(Booking.slot_id)
 #     ).all()
 #     return [booking_response(session, booking) for booking in bookings]
+
+@router.get("/slot/{slot_id}", response_model=list[SlotBooking])
+def get_bookings_for_slot(
+     slot_id: int,
+     session: SessionDep,
+     _user: EmployeeOrWarden,
+):
+     """MH-13: the staff sees the bookings of a slot, to rearrange them."""
+     return list_slot_bookings(session, slot_id)
 
 @router.get("")
 def get_my_bookings(
@@ -279,6 +291,28 @@ def update_booking(
     # MH-06: outside the block, so the email leaves only after the commit
     background_tasks.add_task(send_booking_change, change)
     return response
+
+
+@router.patch("/staff/{booking_id}")
+def update_booking_for_staff(
+    booking_id: int,
+    data: BookingUpdate,
+    session: SessionDep,
+    _user: EmployeeOrWarden,
+):
+    with booking_transaction(session):
+        return change_booking_for_staff(session, booking_id, data)
+
+
+@router.patch("/{booking_id}/tables")
+def reassign_booking_tables(
+    booking_id: int,
+    data: BookingTableReassignment,
+    session: SessionDep,
+    _user: EmployeeOrWarden,
+):
+    with booking_transaction(session):
+        return reassign_booking_table_assignments(session, booking_id, data)
 
 
 @router.delete("/{booking_id}", status_code=status.HTTP_204_NO_CONTENT)

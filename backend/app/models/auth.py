@@ -8,7 +8,7 @@ class RegisterRequest(SQLModel):
     email: EmailStr
     mobile_number: str = Field(min_length=1)
     notes: str | None = None
-    emergency_contact: str | None = None
+    emergency_contact: str = Field(min_length=1)  # required for every hiker with an account
     password: str = Field(min_length=8)
 
 
@@ -33,5 +33,5 @@ class RegisterRequestEmployee(SQLModel):
     email: EmailStr
     mobile_number: str = Field(min_length=1)
     notes: str | None = None
-    emergency_contact: str | None = None
+    emergency_contact: str = Field(min_length=1)  # required for every hiker with an account
 

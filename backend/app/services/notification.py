@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from email.message import EmailMessage
 from urllib.parse import urlencode
+from sqlmodel import Session, select
 
 from app.config import (
     EMAIL_FROM,
@@ -14,14 +15,28 @@ from app.config import (
     SMTP_PORT,
     SMTP_USERNAME,
 )
-from app.models import Booking, BookingRequirementCreate, ResetData, Slot, User
+from app.models import (
+    Booking,
+    BookingRequirement,
+    BookingRequirementCreate,
+    BookingTable,
+    ResetData,
+    Slot,
+    SlotTable,
+    Table,
+    User,
+)
+from app.models.hike import HUT_TIMEZONE
 from app.services.booking import slot_end, slot_start
 from app.services.email_template import (
     render_account_html,
     render_cancellation_html,
     render_change_html,
+    render_hiker_returned_html,
     render_html,
+    render_overdue_hike_html,
     render_password_reset_html,
+    render_update_html,  # MH-14
 )
 
 logger = logging.getLogger(__name__)
@@ -326,3 +341,324 @@ def send_booking_cancellation(cancellation: BookingConfirmation) -> None:
         _send(message)
     except (smtplib.SMTPException, OSError, ValueError):  # ValueError: malformed address
         logger.exception("Cancellation email %s not sent", cancellation.reference)
+
+
+# ---------- MH-14: email to the hiker when the staff changes the booking ----------
+
+@dataclass(frozen=True)
+class BookingSnapshot:
+    # plain data: the state of a booking before or after the staff changed it
+    start: datetime
+    end: datetime
+    party_size: int
+    tables: tuple[tuple[int, int], ...]  # (table number, seats), sorted by table number
+    requirements: str | None
+
+
+@dataclass(frozen=True)
+class ReservationUpdate:
+    # plain data, so the background task doesn't depend on the request's db session
+    recipient: str | None  # None for a guest without an email: nothing is sent
+    hiker_name: str
+    reference: str
+    current: BookingSnapshot
+    changes: tuple[str, ...]  # one line per changed field
+
+
+def booking_snapshot(session: Session, booking_id: int) -> BookingSnapshot | None:
+    """State of the booking now; None if it doesn't exist (the route then answers 404)."""
+    booking = session.get(Booking, booking_id)
+    if booking is None:
+        return None
+    slot = session.get(Slot, booking.slot_id)
+    if slot is None:
+        return None
+    tables = session.exec(
+        select(Table.number, BookingTable.seats_booked)
+        .join(SlotTable, SlotTable.id == BookingTable.slot_table_id)
+        .join(Table, Table.id == SlotTable.table_id)
+        .where(BookingTable.booking_id == booking.id)
+    ).all()
+    requirements = session.exec(
+        select(BookingRequirement).where(BookingRequirement.booking_id == booking.id)
+    ).all()
+    return BookingSnapshot(
+        start=slot_start(slot),
+        end=slot_end(slot),
+        party_size=booking.party_size,
+        tables=tuple(sorted((number, seats) for number, seats in tables)),
+        requirements=format_requirements(
+            [
+                BookingRequirementCreate(allergies=r.allergies, description=r.description)
+                for r in requirements
+            ]
+        ),
+    )
+
+
+def format_tables(tables: tuple[tuple[int, int], ...]) -> str:
+    if not tables:
+        return "none"
+    return ", ".join(
+        f"table {number} ({seats} seat{'' if seats == 1 else 's'})" for number, seats in tables
+    )
+
+
+def _slot_text(snapshot: BookingSnapshot) -> str:
+    return f"{snapshot.start:%d/%m/%Y} {snapshot.start:%H:%M}-{snapshot.end:%H:%M}"
+
+
+def describe_changes(before: BookingSnapshot, after: BookingSnapshot) -> tuple[str, ...]:
+    changes = []
+    if (before.start, before.end) != (after.start, after.end):
+        changes.append(f"Date and time: {_slot_text(before)} → {_slot_text(after)}")
+    if before.party_size != after.party_size:
+        changes.append(f"Party size: {before.party_size} → {after.party_size}")
+    if before.tables != after.tables:
+        changes.append(f"Tables: {format_tables(before.tables)} → {format_tables(after.tables)}")
+    if before.requirements != after.requirements:
+        changes.append("Party requirements have been updated")
+    return tuple(changes)
+
+
+def build_update(
+    session: Session, booking_id: int, before: BookingSnapshot | None
+) -> ReservationUpdate | None:
+    """Compares the booking with `before`; None when there is nothing to tell the hiker."""
+    after = booking_snapshot(session, booking_id)
+    if before is None or after is None:
+        return None
+    changes = describe_changes(before, after)
+    if not changes:  # e.g. the staff saved the same tables again
+        return None
+    booking = session.get(Booking, booking_id)
+    user = session.get(User, booking.user_id)
+    if user is None:
+        return None
+    return ReservationUpdate(
+        recipient=user.email,
+        hiker_name=f"{user.name} {user.surname}",
+        reference=booking_reference(booking_id),
+        current=after,
+        changes=changes,
+    )
+
+
+def compose_update_email(update: ReservationUpdate) -> EmailMessage:
+    current = update.current
+    lines = [
+        f"Hello {update.hiker_name},",
+        "",
+        "the hut staff has changed your reservation. Please check the new details",
+        "and re-plan your trip if needed.",
+        "",
+        "What changed:",
+        *[f"- {change}" for change in update.changes],
+        "",
+        "Your booking now:",
+        f"Booking reference: {update.reference}",
+        f"Date: {current.start:%d/%m/%Y}",
+        f"Time slot: {current.start:%H:%M} - {current.end:%H:%M}",
+        f"Party size: {current.party_size}",
+        f"Tables: {format_tables(current.tables)}",
+    ]
+    if current.requirements:
+        lines.append(f"Party requirements:\n{current.requirements}")
+    lines += ["", "If the new details don't work for you, please contact the hut."]
+
+    message = EmailMessage()
+    message["Subject"] = f"Your booking {update.reference} has been updated"
+    message["From"] = EMAIL_FROM
+    message["To"] = update.recipient
+    message.set_content("\n".join(lines))
+    return message
+
+
+def send_booking_update(update: ReservationUpdate) -> None:
+    # runs after the change is committed: a failure here must not undo it, so it is only logged
+    if not update.recipient:  # a guest without an email: there is no one to write to
+        logger.info("No email address: update %s not sent", update.reference)
+        return
+    if not SMTP_HOST:
+        logger.warning("SMTP_HOST not set: update email %s not sent", update.reference)
+        return
+    try:
+        message = compose_update_email(update)
+        try:
+            message.add_alternative(render_update_html(update), subtype="html")
+        except Exception:  # the design must never stop the plain-text email from being sent
+            logger.exception("HTML version of update %s not built: sending plain text only",
+                             update.reference)
+        _send(message)
+    except (smtplib.SMTPException, OSError, ValueError):  # ValueError: malformed address
+        logger.exception("Update email %s not sent", update.reference)
+
+
+# ---------- overdue hike: email to the wardens ----------
+
+UNKNOWN_HIKER = "Unknown hiker"  # the HTML templates need a name: a hike may have no hiker
+
+@dataclass(frozen=True)
+class PartyMemberAlert:
+    name: str
+    surname: str
+    phone_number: str | None
+
+
+@dataclass(frozen=True)
+class OverdueAlert:
+    # plain data, so the email doesn't depend on the job's db session
+    hike_id: int
+    hike_name: str
+    destination_name: str
+    start: datetime | None
+    expected_arrival: datetime | None
+    missing_hours: int
+    points: tuple[str, ...]  # the points of interest the hike goes through
+    hiker_name: str | None
+    hiker_mobile: str | None
+    emergency_contact: str | None
+    party_members: tuple[PartyMemberAlert, ...] = ()
+
+
+def compose_overdue_email(recipients: list[str], alert: OverdueAlert) -> EmailMessage:
+    lines = [
+        "Hello,",
+        "",
+        f"the hiker has not arrived: the hike is {alert.missing_hours} hours late.",
+        "",
+        f"Hike: {alert.hike_name}",
+        f"Destination: {alert.destination_name}",
+    ]
+    if alert.start:
+        lines.append(f"Departure: {alert.start.astimezone(HUT_TIMEZONE):%d/%m/%Y %H:%M}")
+    if alert.expected_arrival:
+        lines.append(f"Expected arrival: {alert.expected_arrival.astimezone(HUT_TIMEZONE):%d/%m/%Y %H:%M}")
+    if alert.points:
+        lines.append("Points of interest on the route:")
+        lines += [f"- {point}" for point in alert.points]
+    if alert.hiker_name:
+        lines.append(f"Hiker: {alert.hiker_name}")
+    if alert.hiker_mobile:
+        lines.append(f"Hiker mobile number: {alert.hiker_mobile}")
+    if alert.emergency_contact:
+        lines.append(f"Emergency contact: {alert.emergency_contact}")
+    if alert.party_members:
+        lines.append("Party members:")
+        for member in alert.party_members:
+            name = f"{member.name.strip()} {member.surname.strip()}"
+            phone = f" ({member.phone_number.strip()})" if member.phone_number and member.phone_number.strip() else ""
+            lines.append(f"- {name}{phone}")
+
+    message = EmailMessage()
+    # unique per hike: hikes copied from the same popular hike share the name
+    hiker = f" - {alert.hiker_name}" if alert.hiker_name else ""
+    message["Subject"] = f"Overdue hike #{alert.hike_id}{hiker} - {alert.missing_hours}h late"
+    message["From"] = EMAIL_FROM
+    message["To"] = ", ".join(recipients)
+    message.set_content("\n".join(lines))
+    return message
+
+
+def send_overdue_alert(recipients: list[str], alert: OverdueAlert) -> None:
+    # runs after the notification is committed: a failure here is only logged
+    if not recipients:
+        logger.warning("No warden with an email: overdue alert for hike #%d not sent", alert.hike_id)
+        return
+    if not SMTP_HOST:
+        logger.warning("SMTP_HOST not set: overdue alert for hike #%d not sent", alert.hike_id)
+        return
+
+    try:
+        message = compose_overdue_email(recipients, alert)
+        try:
+            message.add_alternative(render_overdue_hike_html(
+                hiker_name=alert.hiker_name or UNKNOWN_HIKER,
+                hike_name=alert.hike_name,
+                destination_name=alert.destination_name,
+                expected_arrival=alert.expected_arrival.astimezone(HUT_TIMEZONE),
+                missing_hours=alert.missing_hours,
+                hiker_mobile=alert.hiker_mobile,
+                emergency_contact=alert.emergency_contact,
+                points=alert.points,
+                party_members=alert.party_members,
+            ), subtype="html")
+        except Exception:  # the design must never stop the plain-text alert from being sent
+            logger.exception("HTML version of overdue alert for hike #%d not built: sending plain text only",
+                             alert.hike_id)
+        _send(message)
+    except (smtplib.SMTPException, OSError, ValueError):  # ValueError: malformed address
+        logger.exception("Overdue alert for hike #%d not sent", alert.hike_id)
+
+
+# ---------- overdue hike solved: email to the wardens ----------
+
+@dataclass(frozen=True)
+class ArrivalAlert:
+    # the hiker of an overdue hike confirmed the safe arrival: the emergency is over
+    hike_id: int
+    hike_name: str
+    destination_name: str
+    expected_arrival: datetime
+    arrived_at: datetime
+    hiker_name: str | None
+    hiker_mobile: str | None
+
+
+def format_delay(alert: ArrivalAlert) -> str:
+    minutes = max(0, int((alert.arrived_at - alert.expected_arrival).total_seconds() // 60))
+    return f"{minutes // 60}h {minutes % 60:02d}m"
+
+
+def compose_arrival_email(recipients: list[str], alert: ArrivalAlert) -> EmailMessage:
+    lines = [
+        "Hello,",
+        "",
+        "the hiker of an overdue hike confirmed the safe arrival: the emergency is over.",
+        "",
+        f"Hike: {alert.hike_name}",
+        f"Destination: {alert.destination_name}",
+        f"Expected arrival: {alert.expected_arrival.astimezone(HUT_TIMEZONE):%d/%m/%Y %H:%M}",
+        f"Arrival confirmed: {alert.arrived_at.astimezone(HUT_TIMEZONE):%d/%m/%Y %H:%M}",
+        f"Late by: {format_delay(alert)}",
+    ]
+    if alert.hiker_name:
+        lines.append(f"Hiker: {alert.hiker_name}")
+    if alert.hiker_mobile:
+        lines.append(f"Hiker mobile number: {alert.hiker_mobile}")
+
+    message = EmailMessage()
+    # same "#id - hiker" as the overdue emails, so the two end up next to each other
+    hiker = f" - {alert.hiker_name}" if alert.hiker_name else ""
+    message["Subject"] = f"Hike #{alert.hike_id}{hiker} - arrived safely"
+    message["From"] = EMAIL_FROM
+    message["To"] = ", ".join(recipients)
+    message.set_content("\n".join(lines))
+    return message
+
+
+def send_hike_arrived(recipients: list[str], alert: ArrivalAlert) -> None:
+    # runs after the safe arrival is committed (background task): a failure here is only logged
+    if not recipients:
+        logger.warning("No warden with an email: arrival of hike #%d not sent", alert.hike_id)
+        return
+    if not SMTP_HOST:
+        logger.warning("SMTP_HOST not set: arrival of hike #%d not sent", alert.hike_id)
+        return
+
+    try:
+        message = compose_arrival_email(recipients, alert)
+        try:
+            message.add_alternative(render_hiker_returned_html(
+                hiker_name=alert.hiker_name or UNKNOWN_HIKER,
+                hike_name=alert.hike_name,
+                destination_name=alert.destination_name,
+                expected_arrival=alert.expected_arrival.astimezone(HUT_TIMEZONE),
+                arrived_at=alert.arrived_at.astimezone(HUT_TIMEZONE),
+            ), subtype="html")
+        except Exception:  # the design must never stop the plain-text email from being sent
+            logger.exception("HTML version of arrival of hike #%d not built: sending plain text only",
+                             alert.hike_id)
+        _send(message)
+    except (smtplib.SMTPException, OSError, ValueError):  # ValueError: malformed address
+        logger.exception("Arrival of hike #%d not sent", alert.hike_id)

@@ -70,7 +70,7 @@ def register(data: RegisterRequest, session: SessionDep):
         email=email,
         mobile_number=data.mobile_number.strip(),
         notes=data.notes.strip() if data.notes else None,
-        emergency_contact=data.emergency_contact.strip() if data.emergency_contact else None,
+        emergency_contact=data.emergency_contact.strip(),
         password_hash=hash_password(data.password),
         role=Roles.HIKER,
     )

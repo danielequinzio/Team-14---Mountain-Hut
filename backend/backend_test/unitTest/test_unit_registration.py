@@ -22,6 +22,7 @@ VALID = {
     "surname": "Rossi",
     "email": "mario.rossi@mail.example",
     "mobile_number": "+39 333 111 2222",
+    "emergency_contact": "+39 333 999 0000 - Laura Rossi",
     "password": "password123",
 }
 
@@ -67,7 +68,7 @@ def test_register_created(client, mock_session):
     assert verify_password(VALID["password"], user.password_hash)
 
 
-def test_register_optional_fields_empty(client, mock_session):
+def test_register_notes_empty(client, mock_session):
     mock_session.exec.return_value.first.return_value = None
 
     response = client.post("/register", json=VALID)
@@ -75,7 +76,6 @@ def test_register_optional_fields_empty(client, mock_session):
     assert response.status_code == 201
     user = mock_session.add.call_args.args[0]
     assert user.notes is None
-    assert user.emergency_contact is None
 
 
 def test_register_email_already_registered(client, mock_session):
@@ -115,6 +115,7 @@ def test_register_integrity_error_other(client, mock_session):
     ("name", ""),
     ("surname", ""),
     ("mobile_number", ""),
+    ("emergency_contact", ""),
     ("email", "not-an-email"),
     ("password", "short"),  # less than 8 characters
 ])
@@ -125,7 +126,7 @@ def test_register_invalid_field(client, mock_session, field, value):
     mock_session.exec.assert_not_called()
 
 
-@pytest.mark.parametrize("field", ["name", "surname", "email", "mobile_number", "password"])
+@pytest.mark.parametrize("field", ["name", "surname", "email", "mobile_number", "emergency_contact", "password"])
 def test_register_missing_field(client, mock_session, field):
     body = {k: v for k, v in VALID.items() if k != field}
 

@@ -52,6 +52,7 @@ export default function CreateHiker() {
   if (isHiker) {
     if (!form.email.trim()) problems.email = "Enter the email address.";
     else if (!EMAIL_PATTERN.test(form.email.trim())) problems.email = "Enter a valid email address.";
+    if (!form.emergencyContact.trim()) problems.emergencyContact = "Enter an emergency contact.";
   }
   const hasProblems = Object.keys(problems).length > 0;
 
@@ -283,16 +284,18 @@ export default function CreateHiker() {
             {isHiker && (
               <>
                 <label className="ch-field">
-                  <span>
-                    Emergency contact <small>optional</small>
-                  </span>
+                  <span>Emergency contact</span>
                   <input
                     type="text"
                     value={form.emergencyContact}
                     onChange={(event) => setField("emergencyContact", event.target.value)}
                     autoComplete="off"
                     placeholder="Name and phone number"
+                    aria-invalid={Boolean(fieldError("emergencyContact"))}
                   />
+                  {fieldError("emergencyContact") && (
+                    <em className="ch-field-error">{fieldError("emergencyContact")}</em>
+                  )}
                 </label>
 
                 <label className="ch-field">

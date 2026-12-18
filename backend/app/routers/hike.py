@@ -1,7 +1,7 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlmodel import col, func, select
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from sqlmodel import col, func, select, update, delete
 
 from datetime import datetime, timedelta, timezone
 
@@ -14,16 +14,24 @@ from app.models import (
     HikeCreate,
     HikePoint,
     HikePublic,
+    PartyMember,
+    PartyMemberCreate,
+    PartyMemberPublic,
+    PartyDetails,
     Point,
     PointPublic,
     PopularHikeCreate,
     PopularHikePublic,
     Roles,
     User,
+    Notification, 
+    OverdueHikePublic,
 )
 from app.models.hike import HUT_TIMEZONE
 from app.services.auth import require_role
+from app.services.hike import warden_emails
 from app.services.http import no_cache
+from app.services.notification import ArrivalAlert, send_hike_arrived
 from app.services.user import EmployeeOrWarden
 
 router = APIRouter(prefix="/hike", tags=["hike"])
@@ -37,6 +45,35 @@ def _load_points(session: SessionDep, point_ids: list[int]) -> list[Point]:
     if missing:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Points not found: {missing}")
     return [found[point_id] for point_id in point_ids]
+
+
+def _save_party_members(
+    session: SessionDep,
+    hike_id: int,
+    party_members: list[PartyMemberCreate],
+) -> None:
+    session.add_all([
+        PartyMember(
+            hike_id=hike_id,
+            name=member.name,
+            surname=member.surname,
+            phone_number=member.phone_number,
+        )
+        for member in party_members
+    ])
+
+
+def _party_members_of(session: SessionDep, hikes: list[Hike]) -> dict[int, list[PartyMemberPublic]]:
+    hike_ids = [hike.id for hike in hikes]
+    members = session.exec(
+        select(PartyMember)
+        .where(col(PartyMember.hike_id).in_(hike_ids))
+        .order_by(PartyMember.id)
+    ).all() if hike_ids else []
+    result: dict[int, list[PartyMemberPublic]] = {hike_id: [] for hike_id in hike_ids}
+    for member in members:
+        result[member.hike_id].append(PartyMemberPublic.model_validate(member))
+    return result
 
 
 def _check_hike_times(session: SessionDep, hiker_id: int, start_time: datetime,
@@ -84,13 +121,19 @@ def create_hike(
             expected_arrival=data.expected_arrival,
             arrived=False,
             suggested=False,
+            party_size=data.party_size, 
         )
         session.add(hike)
         session.flush()  # gives the hike its id
         session.add_all([HikePoint(hike_id=hike.id, point_id=point_id) for point_id in point_ids])
+        _save_party_members(session, hike.id, data.party_members or [])
 
     session.refresh(hike)
-    return HikePublic(**hike.model_dump(), points=points_out)  # points in the order the client sent them
+    return HikePublic(
+        **hike.model_dump(),
+        points=points_out,
+        party_members=_party_members_of(session, [hike])[hike.id],
+    )  # points in the order the client sent them
 
 
 @router.post("/popular", response_model=PopularHikePublic, status_code=status.HTTP_201_CREATED)
@@ -166,7 +209,15 @@ def get_my_hikes(
         select(Hike).where(Hike.hiker_id == user.id).order_by(col(Hike.start_time).desc())
     ).all())
     points = _points_of(session, hikes)
-    return [HikePublic(**hike.model_dump(), points=points[hike.id]) for hike in hikes]
+    party_members = _party_members_of(session, hikes)
+    return [
+        HikePublic(
+            **hike.model_dump(),
+            points=points[hike.id],
+            party_members=party_members[hike.id],
+        )
+        for hike in hikes
+    ]
 
 
 ACTIVE_HIKE_LOOKAHEAD = timedelta(minutes=5)
@@ -194,13 +245,16 @@ def get_active_hikes(session: SessionDep, user: EmployeeOrWarden):
     ).all()
     hikes = [hike for hike, _ in hikes_and_hikers]
     points = _points_of(session, hikes)
+    party_members = _party_members_of(session, hikes)
     return [
         ActiveHikePublic(
             **hike.model_dump(),
             hiker_username=hiker.username,
             hiker_name=hiker.name,
             hiker_surname=hiker.surname,
+            emergency_contact=hiker.emergency_contact,
             points=points[hike.id],
+            party_members=party_members[hike.id],
         )
         for hike, hiker in hikes_and_hikers
     ]
@@ -234,13 +288,19 @@ def copy_popular_hike(
             expected_arrival=data.expected_arrival,
             arrived=False,
             suggested=False,
+            party_size=data.party_size, 
         )
         session.add(hike)
         session.flush()  # gives the hike its id
         session.add_all([HikePoint(hike_id=hike.id, point_id=point.id) for point in points_out])
+        _save_party_members(session, hike.id, data.party_members or [])
 
     session.refresh(hike)
-    return HikePublic(**hike.model_dump(), points=points_out)  # same points, same order as the popular hike
+    return HikePublic(
+        **hike.model_dump(),
+        points=points_out,
+        party_members=_party_members_of(session, [hike])[hike.id],
+    )  # same points, same order as the popular hike
 
 
 @router.post("/{hike_id}/safeArrival", response_model=HikePublic, status_code=status.HTTP_200_OK)
@@ -248,14 +308,142 @@ def set_safe_arrival(
     hike_id: int,
     session: SessionDep,
     user: Annotated[CurrentUser, Depends(require_role(Roles.HIKER))],
+    background_tasks: BackgroundTasks,
 ):
     # only the hiker's own hike: someone else's (or a popular one, with no hiker) looks like a missing one
     hike = session.exec(select(Hike).where(Hike.id == hike_id, Hike.hiker_id == user.id)).first()
     if hike is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Hike not found")
 
-    hike.arrived = True
-    session.add(hike)
-    session.commit()  # a single update: no transaction block needed
+    with transaction(session):  # the hike and its alerts together, or neither
+        hike.arrived = True
+        session.add(hike)
+        # an overdue hike: its alerts become unseen again, so the staff popup is forced to be shown as the hiker arrived
+        reset = session.exec(update(Notification).where(Notification.hike_id == hike_id).values(notified=False))
+        was_overdue = reset.rowcount > 0  # the wardens got an overdue email: tell them it is over
     session.refresh(hike)
-    return HikePublic(**hike.model_dump(), points=_points_of(session, [hike])[hike_id])
+
+    if was_overdue:
+        hiker = session.get(User, user.id)
+        # after the commit, as a background task: a failed email must not undo the arrival
+        background_tasks.add_task(send_hike_arrived, warden_emails(session), ArrivalAlert(
+            hike_id=hike_id,
+            hike_name=hike.name,
+            destination_name=hike.destination_name,
+            expected_arrival=hike.expected_arrival,
+            arrived_at=datetime.now(timezone.utc),
+            hiker_name=f"{hiker.name} {hiker.surname}" if hiker else None,
+            hiker_mobile=hiker.mobile_number if hiker else None,
+        ))
+
+    return HikePublic(
+        **hike.model_dump(),
+        points=_points_of(session, [hike])[hike_id],
+        party_members=_party_members_of(session, [hike])[hike_id],
+    )
+
+
+# ---------- MH-24: overdue hikes ----------
+
+# how long a solved emergency (the hiker arrived after an alert) stays in the list,
+# counted from the expected arrival: long enough for the staff page to show its popup
+RETURNED_VISIBLE_HOURS = 24
+
+
+@router.get(
+    "/overdue",
+    response_model=list[OverdueHikePublic],
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(no_cache)],  # polled by the staff page: always the current state
+)
+def get_overdue_hikes(session: SessionDep, user: EmployeeOrWarden):
+   
+    returned_since = datetime.now(timezone.utc) - timedelta(hours=RETURNED_VISIBLE_HOURS)
+    latest = (
+        select(
+            Notification.hike_id,
+            func.max(Notification.missing_hours).label("missing_hours"),
+            # true only when every notification was acknowledged: a newer one shows the popup again
+            func.min(Notification.notified).label("notified"),
+        )
+        .group_by(Notification.hike_id)
+        .subquery()
+    )
+    rows = session.exec(
+        select(Hike, User, latest.c.missing_hours, latest.c.notified)
+        .join(User, User.id == Hike.hiker_id)
+        .join(latest, latest.c.hike_id == Hike.id)
+        .where(
+            Hike.suggested == False,  
+            # still missing, or arrived after the alert not long ago (emergency solved)
+            (Hike.arrived == False) | (col(Hike.expected_arrival) > returned_since),  
+        )
+        # the hikers who arrived (solved emergencies) first, then the missing ones; the most late first
+        .order_by(col(Hike.arrived).desc(), latest.c.missing_hours.desc(), col(Hike.expected_arrival))
+    ).all()
+    hikes = [hike for hike, *_ in rows]
+    points = _points_of(session, hikes)
+    party_members = _party_members_of(session, hikes)
+    return [
+        OverdueHikePublic(
+            **hike.model_dump(),
+            hiker_username=hiker.username,
+            hiker_name=hiker.name,
+            hiker_surname=hiker.surname,
+            hiker_mobile_number=hiker.mobile_number,
+            emergency_contact=hiker.emergency_contact,
+            missing_hours=missing_hours,
+            notified=bool(notified),
+            points=points[hike.id],
+            party_members=party_members[hike.id],
+        )
+        for hike, hiker, missing_hours, notified in rows
+    ]
+
+
+def _hut_time(value: datetime) -> datetime:
+    # sqlite gives the times back without offset: they are the hut's local time
+    return value.replace(tzinfo=HUT_TIMEZONE) if value.tzinfo is None else value
+
+
+@router.put("/{hike_id}/party", response_model=HikePublic, status_code=status.HTTP_200_OK)
+def update_party(
+    hike_id: int,
+    data: PartyDetails,
+    session: SessionDep,
+    user: Annotated[CurrentUser, Depends(require_role(Roles.HIKER))],
+):
+    # only the hiker's own hike: someone else's looks like a missing one
+    hike = session.exec(select(Hike).where(Hike.id == hike_id, Hike.hiker_id == user.id)).first()
+    if hike is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Hike not found")
+    # the party can be given and updated until the hike starts (MH-23)
+    if hike.arrived or _hut_time(hike.start_time) <= datetime.now(timezone.utc):
+        raise HTTPException(status.HTTP_409_CONFLICT, "The party can only be changed before the hike starts")
+
+    # the new party replaces the old one: size and members together, or nothing
+    with transaction(session):
+        hike.party_size = data.party_size
+        session.add(hike)
+        session.exec(delete(PartyMember).where(PartyMember.hike_id == hike_id))
+        _save_party_members(session, hike_id, data.party_members or [])
+
+    session.refresh(hike)
+    return HikePublic(
+        **hike.model_dump(),
+        points=_points_of(session, [hike])[hike_id],
+        party_members=_party_members_of(session, [hike])[hike_id],
+    )
+
+
+@router.post("/{hike_id}/overdue/ack", status_code=status.HTTP_204_NO_CONTENT)
+def acknowledge_overdue_hike(hike_id: int, session: SessionDep, user: EmployeeOrWarden) -> None:
+    # "Got it" on the popup: the notifications sent so far are marked as seen. If the hiker is
+    # still missing an hour later, the job sends a new one and the popup shows up again
+    notifications = session.exec(select(Notification).where(Notification.hike_id == hike_id)).all()
+    if not notifications:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No overdue notification for this hike")
+    for notification in notifications:
+        notification.notified = True
+        session.add(notification)
+    session.commit()
