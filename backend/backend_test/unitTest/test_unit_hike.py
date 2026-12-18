@@ -275,7 +275,8 @@ def test_get_active_hikes_includes_hiker_details_ordered_points_and_party():
         expected_arrival=datetime(2030, 1, 1, 12, 0, tzinfo=HUT_TIMEZONE),
         party_size=2,
     )
-    hiker = SimpleNamespace(username="anna.rossi", name="Anna", surname="Rossi")
+    hiker = SimpleNamespace(username="anna.rossi", name="Anna", surname="Rossi",
+                            emergency_contact="+39 333 876 5432 - Elena Rossi")
     session = FakeSession([
         ExecResult(all=[(active, hiker)]),
         ExecResult(all=[
@@ -294,6 +295,7 @@ def test_get_active_hikes_includes_hiker_details_ordered_points_and_party():
     assert isinstance(result[0], ActiveHikePublic)
     assert result[0].hiker_username == "anna.rossi"
     assert (result[0].hiker_name, result[0].hiker_surname) == ("Anna", "Rossi")
+    assert result[0].emergency_contact == "+39 333 876 5432 - Elena Rossi"
     assert result[0].description == "via the lake"
     assert [point.name for point in result[0].points] == ["Viso Mozzo", "Lago"]
     assert result[0].party_size == 2

@@ -252,6 +252,7 @@ def get_active_hikes(session: SessionDep, user: EmployeeOrWarden):
             hiker_username=hiker.username,
             hiker_name=hiker.name,
             hiker_surname=hiker.surname,
+            emergency_contact=hiker.emergency_contact,
             points=points[hike.id],
             party_members=party_members[hike.id],
         )

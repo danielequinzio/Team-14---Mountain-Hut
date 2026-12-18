@@ -228,10 +228,10 @@ class ActiveHikePublic(HikePublic):
     hiker_username: str
     hiker_name: str
     hiker_surname: str
+    emergency_contact: str | None = None  # who to call for the hiker, None when not available
 
 
 class OverdueHikePublic(ActiveHikePublic):
     hiker_mobile_number: str
-    emergency_contact: str | None = None
     missing_hours: int  # the delay of the latest notification sent: 2 to 6 hours
     notified: bool = False  # every notification of the hike was seen: a new one (one hour later) is not
